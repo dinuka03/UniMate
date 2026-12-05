@@ -7,8 +7,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -30,27 +34,36 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setKeepOnScreenCondition { settingsViewModel.preferences.value == null }
         enableEdgeToEdge()
         setContent {
-            val settings = settingsViewModel
-            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
-            val darkTheme = when (themeMode) {
+            val preferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
+            val settings = preferences ?: return@setContent
+            val home by homeViewModel.uiState.collectAsStateWithLifecycle()
+            val saveFailed by settingsViewModel.saveFailed.collectAsStateWithLifecycle()
+            val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            DisposableEffect(darkTheme) {
+            var showHeader by remember { mutableStateOf(settings.onboarded) }
+            LaunchedEffect(darkTheme, showHeader) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme },
-                    navigationBarStyle = SystemBarStyle.auto(0xE6FFFFFF.toInt(), 0x80303030.toInt()) {
-                        darkTheme
-                    },
+                    statusBarStyle = SystemBarStyle.auto(0, 0) { showHeader || darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(0xE6FFFFFF.toInt(), 0x80303030.toInt()) { darkTheme },
                 )
-                onDispose {}
             }
-            UniMateTheme(darkTheme = darkTheme) {
-                UniMateNavHost(homeViewModel, settings, themeMode)
+            UniMateTheme(darkTheme) {
+                UniMateNavHost(
+                    home = home,
+                    preferences = settings,
+                    saveFailed = saveFailed,
+                    onThemeChange = { settingsViewModel.setThemeMode(it) },
+                    onOnboardingComplete = { settingsViewModel.completeOnboarding() },
+                    onHeaderChanged = { showHeader = it },
+                )
             }
         }
     }

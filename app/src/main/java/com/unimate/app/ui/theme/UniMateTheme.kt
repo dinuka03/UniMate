@@ -6,8 +6,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
+val HeaderGreen = Color(0xFF084D34)
+val HeaderGreenLight = Color(0xFF126442)
+
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF12603C),
+    primary = Color(0xFF087C45),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFCEF1DA),
     onPrimaryContainer = Color(0xFF092D1C),
@@ -19,15 +22,15 @@ private val LightColors = lightColorScheme(
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFBBEBFC),
     onTertiaryContainer = Color(0xFF001F29),
-    background = Color(0xFFF6FAF7),
+    background = Color(0xFFF6F8F7),
     onBackground = Color(0xFF162019),
-    surface = Color(0xFFF6FAF7),
+    surface = Color(0xFFF6F8F7),
     onSurface = Color(0xFF162019),
     onSurfaceVariant = Color(0xFF405047),
     surfaceContainer = Color(0xFFEBF3ED),
     surfaceContainerLow = Color.White,
     surfaceContainerHigh = Color(0xFFE3EDE5),
-    surfaceTint = Color(0xFF12603C),
+    surfaceTint = Color(0xFF087C45),
     outline = Color(0xFF6C7D71),
     outlineVariant = Color(0xFFBECFC2),
 )

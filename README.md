@@ -2,7 +2,7 @@
 
 Your Smart University Companion
 
-UniMate is a native, offline-first Android app for university timetables, lecture reminders, and attendance. Phase 01 opens on an empty Home screen and lets students set the appearance to light, dark, or the device setting.
+UniMate is a native, offline-first Android app for university timetables, lecture reminders, and attendance. Phase 02 adds first-launch onboarding, five main tabs, a timetable file picker and review form, calendar navigation, and lecture confirmation previews. Onboarding and appearance preferences are saved locally. The timetable, records, and reports start empty.
 
 ## Set up the project
 
@@ -19,17 +19,28 @@ The app ID and namespace are `com.unimate.app`. The minimum SDK is 26 (Android 8
 .\gradlew.bat assembleDebug
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat lintDebug
+.\gradlew.bat assembleRelease
 ```
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Unit test results are in `app/build/reports/tests/testDebugUnitTest/index.html`, and the lint report is at `app/build/reports/lint-results-debug.html`.
 
-With an API 26+ emulator running or a USB debugging device connected, verify the Home empty state, navigate to Settings, switch appearance, and relaunch to check that the preference persists.
+With an API 26+ emulator running or a USB debugging device connected, open the app on a fresh installation. Complete onboarding to open the import form, then use Back to return Home. Try each tab, open the lecture confirmation preview in More, and switch appearance from Settings. Relaunch to verify that the onboarding and appearance choices persist.
 
 ```powershell
 adb devices -l
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -W -n com.unimate.app/.MainActivity
+.\gradlew.bat connectedDebugAndroidTest
 ```
+
+The Compose UI tests exercise onboarding navigation, the tab stack, theme selection, and lecture preview branching. Android Studio also provides debug-only Compose previews for compact and large layouts, dark mode, and labeled sample charts.
+
+## Phase 02 scope
+
+- The file picker accepts PDF and image documents. Review shows the selected file name and semester details as a draft. Schedule extraction, activation, editing, and storage are planned with Phase 03.
+- Lecture workflow previews exercise availability, intention, actual attendance, reasons, pending, and remind-later choices. Preview choices are temporary. Scheduling and attendance persistence are planned for later phases.
+- The app supports system, light, and dark appearance. Settings identifies the Sinhala language option and scheduled features as planned. Android system backup and device transfer are excluded while the app-managed local backup feature is planned.
+- Original design references live in [references/](references/). The application uses native Compose layouts and dedicated vector branding assets. Sample lecture and attendance values appear in the debug preview source set.
 
 ## Measure the release APK
 

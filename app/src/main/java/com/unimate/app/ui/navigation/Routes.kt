@@ -1,0 +1,49 @@
+package com.unimate.app.ui.navigation
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import com.unimate.app.R
+import com.unimate.app.feature.lecture.LectureStep
+import com.unimate.app.feature.settings.PlannedFeature
+
+enum class Destination(@StringRes val label: Int, @DrawableRes val icon: Int? = null) {
+    ONBOARDING(R.string.app_name),
+    HOME(R.string.nav_home, R.drawable.ic_home),
+    TIMETABLE(R.string.nav_timetable, R.drawable.ic_calendar),
+    RECORDS(R.string.nav_records, R.drawable.ic_records),
+    REPORTS(R.string.nav_reports, R.drawable.ic_reports),
+    MORE(R.string.nav_more, R.drawable.ic_more),
+    CALENDAR(R.string.calendar_title),
+    IMPORT(R.string.action_import),
+    IMPORT_PREVIEW(R.string.import_preview),
+    SEMESTERS(R.string.semester_manage),
+    TIMETABLE_MANAGEMENT(R.string.timetable_manage),
+    EDIT_TIMETABLE(R.string.timetable_edit),
+    LECTURE_DETAILS(R.string.lecture_details),
+    WORKFLOW(R.string.lecture_workflow),
+    RECORD_DETAILS(R.string.records_detail),
+    CALCULATOR(R.string.reports_calculator),
+    SETTINGS(R.string.nav_settings),
+    NOTIFICATIONS(R.string.settings_notifications),
+    LANGUAGE(R.string.settings_language),
+    ABOUT(R.string.settings_about);
+
+    val route: String get() = name.lowercase()
+}
+
+val primaryDestinations = Destination.entries.filter { it.icon != null }
+
+val LectureStep.route: String get() = "lecture/${name.lowercase()}"
+val PlannedFeature.route: String get() = "planned/${name.lowercase()}"
+
+val LectureStep.title: Int
+    get() = when (this) {
+        LectureStep.AVAILABILITY -> R.string.lecture_reminder
+        LectureStep.INTENTION -> R.string.lecture_attendance
+        LectureStep.CANCELLATION -> R.string.lecture_cancellation
+        LectureStep.INTENDED_ABSENCE, LectureStep.ACTUAL_ABSENCE -> R.string.lecture_absence
+        LectureStep.ACTUAL -> R.string.lecture_actual
+        LectureStep.PENDING -> R.string.stat_pending
+        LectureStep.REMIND_LATER -> R.string.lecture_remind_later
+        LectureStep.COMPLETE -> R.string.lecture_preview_complete
+    }

@@ -1,87 +1,177 @@
 package com.unimate.app.feature.settings
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.unimate.app.BuildConfig
 import com.unimate.app.R
 import com.unimate.app.domain.ThemeMode
+import com.unimate.app.ui.components.DetailRow
+import com.unimate.app.ui.components.ErrorState
+import com.unimate.app.ui.components.InfoStrip
+import com.unimate.app.ui.components.Panel
+import com.unimate.app.ui.components.ScreenContent
+import com.unimate.app.ui.components.SectionDivider
+import com.unimate.app.ui.components.SettingsGroup
+import com.unimate.app.ui.components.SettingsRow
+import com.unimate.app.ui.components.SupportingText
+
+@Composable
+fun MoreScreen(
+    onSettings: () -> Unit,
+    onWorkflow: () -> Unit,
+    onAbout: () -> Unit,
+    onPlanned: (PlannedFeature) -> Unit,
+) {
+    ScreenContent {
+        Panel {
+            SettingsRow(stringResource(R.string.nav_settings), icon = R.drawable.ic_settings, onClick = onSettings)
+            SettingsRow(stringResource(R.string.settings_about), icon = R.drawable.ic_info, onClick = onAbout)
+        }
+        SettingsGroup(stringResource(R.string.settings_tools)) {
+            PlannedRows(
+                listOf(PlannedFeature.ASSIGNMENTS, PlannedFeature.EXAMS, PlannedFeature.WIDGET, PlannedFeature.SUMMARIES),
+                R.drawable.ic_calendar, onPlanned,
+            )
+        }
+        SettingsGroup(stringResource(R.string.settings_data)) {
+            PlannedRows(listOf(PlannedFeature.BACKUP, PlannedFeature.EXPORTS), R.drawable.ic_file, onPlanned)
+        }
+        SettingsGroup(stringResource(R.string.settings_preview)) {
+            SettingsRow(stringResource(R.string.lecture_preview), icon = R.drawable.ic_bell, onClick = onWorkflow)
+        }
+    }
+}
 
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
     saveFailed: Boolean,
     onThemeSelected: (ThemeMode) -> Unit,
+    onLanguage: () -> Unit,
+    onSemesters: () -> Unit,
+    onTimetables: () -> Unit,
+    onPlanned: (PlannedFeature) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.settings_appearance),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.semantics { heading() },
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        ) {
-            Column(Modifier.selectableGroup().padding(vertical = 8.dp)) {
-                ThemeMode.entries.forEach { option ->
-                    val selected = themeMode == option
-                    val label = when (option) {
+    ScreenContent {
+        SettingsGroup(stringResource(R.string.settings_appearance)) {
+            Column(Modifier.selectableGroup()) {
+                ThemeMode.entries.forEach { mode ->
+                    val label = when (mode) {
                         ThemeMode.SYSTEM -> R.string.theme_system
                         ThemeMode.LIGHT -> R.string.theme_light
                         ThemeMode.DARK -> R.string.theme_dark
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .selectable(
-                                selected = selected,
-                                role = Role.RadioButton,
-                                onClick = { onThemeSelected(option) },
-                            )
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = selected, onClick = null)
-                        Text(stringResource(label), style = MaterialTheme.typography.bodyLarge)
-                    }
+                    RadioOption(stringResource(label), selected = mode == themeMode) { onThemeSelected(mode) }
                 }
             }
-        }
-        if (saveFailed) {
-            Text(
-                text = stringResource(R.string.settings_save_failed),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            if (saveFailed) ErrorState(stringResource(R.string.theme_save_failed))
+            SectionDivider()
+            SettingsRow(
+                stringResource(R.string.settings_language), stringResource(R.string.settings_language_english),
+                R.drawable.ic_settings, onLanguage,
             )
+        }
+        NotificationSettingsGroup(onPlanned)
+        SettingsGroup(stringResource(R.string.settings_academic)) {
+            PlannedRows(listOf(PlannedFeature.ACTIVE_SEMESTER, PlannedFeature.GROUP, PlannedFeature.TARGET), R.drawable.ic_calendar, onPlanned)
+            SettingsRow(stringResource(R.string.semester_manage), icon = R.drawable.ic_calendar, onClick = onSemesters)
+            SettingsRow(stringResource(R.string.timetable_manage), icon = R.drawable.ic_settings, onClick = onTimetables)
+        }
+    }
+}
+
+@Composable
+fun NotificationsScreen(onPlanned: (PlannedFeature) -> Unit) {
+    ScreenContent { NotificationSettingsGroup(onPlanned) }
+}
+
+@Composable
+private fun NotificationSettingsGroup(onPlanned: (PlannedFeature) -> Unit) {
+    SettingsGroup(stringResource(R.string.settings_notifications)) {
+        PlannedRows(
+            listOf(
+                PlannedFeature.MORNING_TIME, PlannedFeature.PRE_LECTURE, PlannedFeature.REPEAT,
+                PlannedFeature.MAX_REPEATS, PlannedFeature.UNTIL_CONFIRMED, PlannedFeature.SNOOZE,
+                PlannedFeature.QUIET_HOURS, PlannedFeature.DAILY_SUMMARY, PlannedFeature.WARNINGS,
+            ),
+            R.drawable.ic_bell, onPlanned,
+        )
+    }
+}
+
+@Composable
+private fun PlannedRows(features: List<PlannedFeature>, icon: Int, onPlanned: (PlannedFeature) -> Unit) {
+    features.forEach { feature ->
+        SettingsRow(stringResource(feature.label), stringResource(R.string.planned), icon) { onPlanned(feature) }
+    }
+}
+
+@Composable
+private fun RadioOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null)
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+fun LanguageScreen(onSinhala: () -> Unit) {
+    ScreenContent {
+        InfoStrip(stringResource(R.string.settings_language_note))
+        Panel {
+            DetailRow(stringResource(R.string.settings_language), stringResource(R.string.settings_language_english))
+            SectionDivider()
+            SettingsRow(
+                stringResource(R.string.settings_language_sinhala), stringResource(R.string.planned),
+                R.drawable.ic_settings, onSinhala,
+            )
+        }
+    }
+}
+
+@Composable
+fun PlannedFeatureScreen(feature: PlannedFeature) {
+    ScreenContent {
+        InfoStrip(stringResource(feature.note))
+        if (feature == PlannedFeature.REPEAT) {
+            Panel {
+                SupportingText(stringResource(R.string.settings_repeat_30))
+                SupportingText(stringResource(R.string.settings_repeat_60))
+            }
+        }
+    }
+}
+
+@Composable
+fun AboutScreen() {
+    ScreenContent {
+        Panel {
+            Image(painterResource(R.drawable.ic_unimate_brand), null, Modifier.size(64.dp))
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+            SupportingText(stringResource(R.string.app_tagline))
+            SupportingText(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
+            SupportingText(stringResource(R.string.about_privacy))
         }
     }
 }

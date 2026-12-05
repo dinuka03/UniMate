@@ -4,4 +4,10 @@
         <item name="android:windowBackground">#F6FAF7</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="Theme.UniMate.Starting" parent="Theme.SplashScreen.IconBackground">
+        <item name="windowSplashScreenBackground">#F6FAF7</item>
+        <item name="windowSplashScreenIconBackgroundColor">#087C45</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.UniMate</item>
+    </style>
 </resources>
