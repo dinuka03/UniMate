@@ -24,6 +24,7 @@ class UniMateApplication : Application() {
     }
 
     val scheduleRepository by lazy { com.unimate.app.data.repository.ScheduleRepository(database,calendarRepository) }
+    val analyticsPreferences by lazy { com.unimate.app.data.repository.AnalyticsPreferences(this) }
     val attendanceRepository by lazy { com.unimate.app.data.repository.AttendanceRepository(database, scheduleRepository) }
     val semesterRepository by lazy { SemesterRepository(database.semesterDao()) }
     val settingsRepository by lazy { SettingsRepository(this) }
@@ -31,7 +32,8 @@ class UniMateApplication : Application() {
     val reminderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val androidReminders by lazy { AndroidReminders(this) }
     val reminderEngine by lazy {
-        ReminderEngine(database, scheduleRepository, calendarRepository, NoticePreferences(this), androidReminders)
+        ReminderEngine(database, scheduleRepository, calendarRepository, NoticePreferences(this), androidReminders,
+            analytics = analyticsPreferences.values)
     }
 
     override fun onCreate() {

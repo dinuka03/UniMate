@@ -1,0 +1,79 @@
+package com.unimate.app.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import com.unimate.app.data.local.SemesterEntity
+import com.unimate.app.domain.AttendanceStatus
+import com.unimate.app.domain.analytics.ReportRow
+import com.unimate.app.domain.analytics.SubjectKey
+import com.unimate.app.domain.attendance.AttendanceDecision
+import com.unimate.app.domain.attendance.Disposition
+import com.unimate.app.domain.reminder.Answers
+import com.unimate.app.feature.reports.AnalyticsScreen
+import com.unimate.app.feature.reports.AnalyticsState
+import com.unimate.app.feature.reports.ReportLink
+import com.unimate.app.feature.reports.SmartCalculator
+import com.unimate.app.ui.theme.UniMateTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+import java.time.LocalDate
+
+class AnalyticsScreenTest {
+    @get:Rule val compose = createComposeRule()
+    private val day=LocalDate.of(2027,1,4)
+    private val now=Instant.parse("2027-01-04T10:00:00Z").toEpochMilli()
+    private val subject=SubjectKey(1,7)
+    private fun row(id: String, answer: String, online: Boolean=false, future: Boolean=false) =
+        ReportRow(id,subject,"CS1001","Networks",if(future) day.plusDays(1) else day,
+            if(future) now+60000 else now-120000,if(future) now+120000 else now-60000,
+            "Lecture",if(online) "Online" else "Physical",
+            AttendanceDecision(Answers(availability="on",actual=answer),Disposition.Scheduled,!future))
+    private val term=SemesterEntity(id=1,name="Test semester",start=day.toString(),end=day.plusDays(30).toString(),zone="UTC",active=true)
+    private fun state() = AnalyticsState(listOf(row("a","yes",true),row("b","no"),row("c","",future=true),
+        row("d","",future=true)),listOf(term),now=now,loading=false)
+
+    @Test fun compactChartLegendDrillsIntoConfirmedRecords() {
+        var result: ReportLink?=null
+        compose.setContent { UniMateTheme(true) {
+            Box(Modifier.width(300.dp)) {
+                AnalyticsScreen(state(),null,{result=it},{_,_->},{_,_->},{})
+            }
+        } }
+        val page=compose.onNodeWithTag("reports:content")
+        page.performScrollToNode(hasText("Attendance composition"))
+        page.performScrollToNode(hasText("Attended",substring=false))
+        compose.onNodeWithText("Attended",substring=false).performClick()
+        compose.runOnIdle {
+            assertEquals(AttendanceStatus.ATTENDED,result?.filter?.status)
+            assertEquals(1L,result?.filter?.semester)
+        }
+    }
+
+    @Test fun calculatorUpdatesForecastAfterChangingGoal() {
+        compose.setContent { UniMateTheme(false) { SmartCalculator(state(),1,subject) } }
+        compose.onNodeWithText("80%").performScrollTo().assertExists()
+        compose.onNodeWithText("Target achievable").performScrollTo().assertExists()
+        compose.onNodeWithText("75%").performScrollTo().performClick()
+        compose.onNodeWithText("Yes").performScrollTo().assertExists()
+        compose.onNodeWithText("Maximum sessions you can miss").performScrollTo().assertExists()
+    }
+
+    @Test fun renderUpdatesWhenAttendanceIsCorrected() {
+        val fixture=mutableStateOf(state())
+        compose.setContent { UniMateTheme(false) { AnalyticsScreen(fixture.value,null,{},{_,_->},{_,_->},{}) } }
+        val page=compose.onNodeWithTag("reports:content")
+        page.performScrollToNode(hasText("50%"))
+        compose.runOnIdle {
+            fixture.value=state().copy(rows=listOf(row("a","yes",true),row("b","yes")))
+        }
+        page.performScrollToNode(hasText("100%"))
+        compose.onNodeWithText("100%",substring=false).assertExists()
+    }
+}

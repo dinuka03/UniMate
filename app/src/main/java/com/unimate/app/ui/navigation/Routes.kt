@@ -23,6 +23,7 @@ enum class Destination(@StringRes val label: Int, @DrawableRes val icon: Int? = 
     WORKFLOW(R.string.lecture_workflow),
     RECORD_DETAILS(R.string.records_detail),
     CALCULATOR(R.string.reports_calculator),
+    ATTENDANCE_TARGETS(R.string.reports_target),
     SETTINGS(R.string.nav_settings),
     NOTIFICATIONS(R.string.settings_notifications),
     NOTIFICATION_CENTER(R.string.notification_center),

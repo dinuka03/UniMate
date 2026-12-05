@@ -26,6 +26,9 @@ import kotlinx.coroutines.launch
 
 internal const val OpenReminders = "com.unimate.app.OPEN_REMINDERS"
 internal const val OpenToday = "com.unimate.app.OPEN_TODAY"
+internal const val OpenReport = "com.unimate.app.OPEN_REPORT"
+internal const val ReportModule = "report_module"
+internal const val ReportSemester = "report_semester"
 internal const val ReminderKey = "reminder_key"
 private const val AlarmAction = "com.unimate.app.REMINDER_WAKE"
 private const val ReplyAction = "com.unimate.app.REMINDER_REPLY"
@@ -72,11 +75,19 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun open(candidate: Candidate?): PendingIntent {
-        val action = if (candidate != null && candidate.kind in summaryKinds) OpenToday else OpenReminders
+        val action = when {
+            candidate?.reportSubject != null -> OpenReport
+            candidate != null && candidate.kind in summaryKinds -> OpenToday
+            else -> OpenReminders
+        }
         val intent = Intent(context, MainActivity::class.java).setAction(action)
             .setData(uri("open", candidate?.key.orEmpty()))
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         if (candidate?.lecture != null) intent.putExtra(ReminderKey, candidate.lecture.id)
+        candidate?.reportSubject?.let {
+            intent.putExtra(ReportModule, it.module)
+            intent.putExtra(ReportSemester, it.semester)
+        }
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
@@ -95,6 +106,7 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
         val channel = when {
             repeating || candidate.kind == ReminderKind.Pending -> "pending"
             candidate.kind in summaryKinds -> "summaries"
+            candidate.kind == ReminderKind.Risk -> "attendance-risk"
             candidate.kind == ReminderKind.Event -> "events"
             candidate.kind == ReminderKind.Attendance -> "attendance"
             else -> "lectures"
@@ -122,6 +134,8 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
                 builder.addAction(0, labels.second, reply(candidate, Reply.No, attempt))
             }
             builder.addAction(0, "Remind later", reply(candidate, Reply.Snooze, attempt))
+        } else if (candidate.reportSubject != null) {
+            builder.addAction(0, "Open subject report", open(candidate))
         } else if (candidate.kind in summaryKinds) {
             builder.addAction(0, "Open today’s timetable", open(candidate))
         }
@@ -154,6 +168,7 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
             NotificationChannel("attendance", "Attendance Confirmations", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("events", "Academic Events", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("pending", "Pending Reminders", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel("attendance-risk", "Attendance Risk", NotificationManager.IMPORTANCE_LOW),
         ))
     }
 

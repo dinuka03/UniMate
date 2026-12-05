@@ -40,7 +40,7 @@ interface ReminderDao {
     suspend fun unauditedResponses(): List<LectureResponse>
     @Query("SELECT * FROM lecture_responses WHERE occurrenceId=:id") suspend fun response(id: String): LectureResponse?
     @Upsert suspend fun saveResponse(row: LectureResponse)
-    @Query("SELECT * FROM reminder_deliveries WHERE updated >= :since OR occurrenceId IS NOT NULL")
+    @Query("SELECT * FROM reminder_deliveries WHERE updated >= :since OR occurrenceId IS NOT NULL OR (kind='Risk' AND status='Completed')")
     suspend fun deliveries(since: Long): List<ReminderDelivery>
     @Query("SELECT * FROM reminder_deliveries WHERE `key`=:key") suspend fun delivery(key: String): ReminderDelivery?
     @Query("SELECT * FROM reminder_deliveries ORDER BY updated DESC LIMIT 200") fun history(): Flow<List<ReminderDelivery>>

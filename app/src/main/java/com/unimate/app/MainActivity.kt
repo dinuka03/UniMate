@@ -5,6 +5,11 @@ import android.content.Intent
 import androidx.compose.runtime.mutableIntStateOf
 import com.unimate.app.feature.reminder.OpenReminders
 import com.unimate.app.feature.reminder.OpenToday
+import com.unimate.app.feature.reminder.OpenReport
+import com.unimate.app.feature.reminder.ReportModule
+import com.unimate.app.feature.reminder.ReportSemester
+import com.unimate.app.domain.analytics.SubjectKey
+import com.unimate.app.feature.reports.AnalyticsViewModel
 import com.unimate.app.feature.reminder.ReminderKey
 import com.unimate.app.feature.reminder.ReminderLink
 import com.unimate.app.feature.reminder.ReminderUi
@@ -40,6 +45,11 @@ class MainActivity : ComponentActivity() {
     private val scheduleViewModel by viewModels<com.unimate.app.feature.timetable.ScheduleViewModel> {
         viewModelFactory { initializer { com.unimate.app.feature.timetable.ScheduleViewModel(app.scheduleRepository) } }
     }
+    private val analyticsViewModel by viewModels<AnalyticsViewModel> {
+        viewModelFactory { initializer {
+            AnalyticsViewModel(app.attendanceRepository, app.scheduleRepository, app.calendarRepository, app.analyticsPreferences)
+        } }
+    }
     private val attendanceViewModel by viewModels<AttendanceViewModel> {
         viewModelFactory { initializer { AttendanceViewModel(app.attendanceRepository) } }
     }
@@ -66,9 +76,12 @@ class MainActivity : ComponentActivity() {
     private var reminderLink by mutableStateOf<ReminderLink?>(null)
 
     private fun readReminderLink(intent: Intent) {
-        if (intent.action !in setOf(OpenToday, OpenReminders)) return
+        if (intent.action !in setOf(OpenToday, OpenReminders, OpenReport)) return
+        val term = intent.getLongExtra(ReportSemester, 0)
+        val module = intent.getLongExtra(ReportModule, 0)
+        val report = if (intent.action == OpenReport && term > 0 && module > 0) SubjectKey(term,module) else null
         reminderLink = ReminderLink(intent.action == OpenToday, intent.getStringExtra(ReminderKey)?.take(256),
-            android.os.SystemClock.elapsedRealtimeNanos())
+            android.os.SystemClock.elapsedRealtimeNanos(), report)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -115,6 +128,7 @@ class MainActivity : ComponentActivity() {
                 UniMateNavHost(
                     home = home,
                     attendance = attendanceViewModel,
+                    analytics = analyticsViewModel,
                     reminders = ReminderUi(app.reminderEngine, app.androidReminders, permissionRevision),
                     reminderLink = reminderLink,
                     onReminderLinkOpened = { reminderLink = null },

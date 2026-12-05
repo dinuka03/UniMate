@@ -32,7 +32,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 data class ReminderUi(val engine: ReminderEngine, val platform: AndroidReminders, val permissionRevision: Int)
-data class ReminderLink(val today: Boolean, val occurrenceId: String?, val nonce: Long)
+data class ReminderLink(val today: Boolean, val occurrenceId: String?, val nonce: Long,
+    val subject: com.unimate.app.domain.analytics.SubjectKey? = null,
+)
 
 internal fun displayReminderTime(epoch: Long): String =
     Instant.ofEpochMilli(epoch).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT))

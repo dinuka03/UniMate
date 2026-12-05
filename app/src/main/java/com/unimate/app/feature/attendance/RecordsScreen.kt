@@ -52,17 +52,19 @@ private fun AttendanceRecord.lecture() = LectureDisplay(
 
 @Composable
 fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = AttendanceState.Ready(emptyList()),
-    now: Long = System.currentTimeMillis()) {
+    now: Long = System.currentTimeMillis(), report: com.unimate.app.feature.reports.ReportLink? = null) {
     var view by rememberSaveable { mutableStateOf(RecordView.Subject) }
-    var filters by rememberSaveable { mutableStateOf(false) }
+    var filters by rememberSaveable { mutableStateOf(report != null) }
+    var reasonEnabled by rememberSaveable { mutableStateOf(report?.reason != null) }
+    val reason = report?.reason?.takeIf { reasonEnabled }
     var search by rememberSaveable { mutableStateOf("") }
-    var semester by rememberSaveable { mutableStateOf<Long?>(null) }
-    var module by rememberSaveable { mutableStateOf<Long?>(null) }
-    var start by rememberSaveable { mutableStateOf<Long?>(null) }
-    var end by rememberSaveable { mutableStateOf<Long?>(null) }
-    var status by rememberSaveable { mutableStateOf<AttendanceStatus?>(null) }
-    var kind by rememberSaveable { mutableStateOf<String?>(null) }
-    var mode by rememberSaveable { mutableStateOf<String?>(null) }
+    var semester by rememberSaveable { mutableStateOf(report?.filter?.semester) }
+    var module by rememberSaveable { mutableStateOf(report?.filter?.subject?.module) }
+    var start by rememberSaveable { mutableStateOf(report?.filter?.from?.toEpochDay()) }
+    var end by rememberSaveable { mutableStateOf(report?.filter?.through?.toEpochDay()) }
+    var status by rememberSaveable { mutableStateOf(report?.filter?.status) }
+    var kind by rememberSaveable { mutableStateOf(report?.filter?.kind) }
+    var mode by rememberSaveable { mutableStateOf(report?.filter?.mode) }
     if (state !is AttendanceState.Ready) {
         ScreenContent {
             if (state == AttendanceState.Loading) LoadingState() else ErrorState("Could not read attendance records.")
@@ -72,9 +74,13 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
     val records = state.records
     val filter = AttendanceFilter(semester, module, start?.let(LocalDate::ofEpochDay), end?.let(LocalDate::ofEpochDay),
         status, kind, mode, search)
-    val selected = remember(records, filter, now) {
-        records.filter { filter.matches(it.slot.semesterId, it.slot.moduleId, it.day, it.decision(now),
-            it.slot.kind, it.slot.mode, "${it.subject} ${it.term} ${it.slot.room}") }
+    val selected = remember(records, filter, now, reason) {
+        records.filter {
+            val decision = it.decision(now)
+            filter.matches(it.slot.semesterId, it.slot.moduleId, it.day, decision, it.slot.kind, it.slot.mode,
+                "${it.subject} ${it.term} ${it.slot.room}") &&
+                (reason?.matches(decision.status,decision.answers.actualReason,decision.answers.cancellationReason) ?: true)
+        }
     }
     val history = selected.filter { it.endAt <= now || it.decision(now).status in setOf(AttendanceStatus.CANCELLED, AttendanceStatus.HOLIDAY) }
     val historicalIds = history.mapTo(hashSetOf()) { it.id }
@@ -100,6 +106,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
             Panel {
                 DetailRow("Attended / absent", "${total.attended} / ${total.absent}")
                 DetailRow("Held confirmed", total.held.toString())
+                reason?.let { SupportingText("${if(it.cancellation) "Cancellation" else "Actual absence"} reason · ${it.code?.label ?: "Unspecified"}") }
                 DetailRow("Cancelled or closed", total.cancelled.toString())
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search attendance") }, singleLine = true)
                 SecondaryButton(stringResource(R.string.records_filters), { filters = !filters }, icon = R.drawable.ic_filter)
@@ -124,7 +131,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
                         ErrorState(stringResource(R.string.date_invalid_range))
                     }
                     SecondaryButton(stringResource(R.string.action_clear), {
-                        search=""; semester=null; module=null; start=null; end=null; status=null; kind=null; mode=null
+                        search=""; semester=null; module=null; start=null; end=null; status=null; kind=null; mode=null; reasonEnabled=false
                     })
                 }
             }

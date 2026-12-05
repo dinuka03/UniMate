@@ -9,6 +9,9 @@ import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.AttendanceRepository
 import com.unimate.app.data.repository.attendanceSlot
 import com.unimate.app.domain.attendance.DecisionSource
+import com.unimate.app.domain.attendance.AttendanceDecision
+import com.unimate.app.domain.attendance.Disposition
+import com.unimate.app.domain.analytics.*
 import com.unimate.app.data.repository.LectureOccurrence
 import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.data.repository.ScheduleRepository
@@ -39,7 +42,9 @@ internal interface ReminderPlatform {
 }
 
 private data class Agenda(val semester: SemesterEntity?, val lectures: List<LectureOccurrence>)
-private data class Snapshot(val agenda: Agenda, val events: List<CalendarEvent>, val settings: NoticeSettings)
+private data class Snapshot(val agenda: Agenda, val events: List<CalendarEvent>, val settings: NoticeSettings,
+    val analytics: AnalyticsSettings?,
+)
 data class ReminderOverview(val queue: List<Candidate> = emptyList(), val next: Long? = null)
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,6 +56,7 @@ class ReminderEngine internal constructor(
     private val platform: ReminderPlatform,
     private val clock: Clock = Clock.systemUTC(),
     settings: Flow<NoticeSettings> = preferences.settings,
+    analytics: Flow<AnalyticsSettings?> = flowOf(null),
 ) {
     private val dao = database.reminderDao()
     private val attendance = AttendanceRepository(database, schedule)
@@ -62,7 +68,7 @@ class ReminderEngine internal constructor(
         if (semester == null) flowOf(Agenda(null, emptyList()))
         else schedule.schedule(semester.id).mapAgenda(semester)
     }
-    private val snapshots = combine(agenda, calendar.observeSaved(), settings, ::Snapshot)
+    private val snapshots = combine(agenda, calendar.observeSaved(), settings, analytics, ::Snapshot)
 
     suspend fun observe() = combine(snapshots, dao.observeResponses()) { snapshot, _ -> snapshot }.collect { snapshot ->
         lock.withLock { reconcile(snapshot, deliver = false) }
@@ -203,8 +209,57 @@ class ReminderEngine internal constructor(
             }
         }
         val events = snapshot.events.filter { it.details.semesterId == null || it.details.semesterId == snapshot.agenda.semester?.id }
-        return lecturePlan + agendaCandidates(now, zone, snapshot.settings,
-            slots.filterNot { it.id in cancelledIds }, events) { key -> deliveries[key]?.attempts?.let { it > 0 } == true }
+        val summaries = agendaCandidates(now, zone, snapshot.settings,
+            slots.mapNotNull { slot ->
+                val answer = responses[slot.id]
+                val actual = answer?.answers?.takeIf { it.availability == "on" && now >= slot.ends }?.actual
+                    ?.takeIf { it in setOf("yes", "no") }
+                if (slot.id in cancelledIds && !slot.cancelled) null
+                else slot.copy(attendance = actual, cancelled = slot.cancelled && actual == null)
+            }, events) { key -> deliveries[key]?.attempts?.let { it > 0 } == true }
+        val alerts = snapshot.analytics?.takeIf { it.warnings && snapshot.settings.enabled }?.let {
+            riskCandidates(snapshot, slots, responses, deliveries.values, it, now, zone)
+        }.orEmpty()
+        return lecturePlan + summaries + alerts
+    }
+
+    private fun riskCandidates(snapshot: Snapshot, slots: List<LectureSlot>, responses: Map<String, LectureResponse>,
+        previous: Collection<ReminderDelivery>, settings: AnalyticsSettings, now: Long, zone: ZoneId,
+    ): List<Candidate> {
+        val byId = slots.associateBy { it.id }
+        val rows = snapshot.agenda.lectures.mapNotNull { occurrence ->
+            val slot = byId[occurrence.row.occurrenceId] ?: return@mapNotNull null
+            val details = occurrence.attendanceSlot(zone)
+            val saved = responses[slot.id]
+            val answers = if (saved?.answers?.actual in setOf("yes", "no")) saved?.answers ?: Answers()
+                else answersFor(slot, saved)
+            ReportRow(slot.id, SubjectKey(details.semesterId, details.moduleId), details.code, details.title, slot.date,
+                slot.starts, slot.ends, details.kind, details.mode,
+                AttendanceDecision(answers, Disposition.valueOf(details.disposition), now >= slot.ends))
+        }
+        return subjectReports(rows, now, settings).mapNotNull { report ->
+            val prefix = "risk/${report.key.preferenceKey}/"
+            val last = previous.filter { it.key.startsWith(prefix) && it.status == "Completed" }.maxByOrNull { it.lastAttempt ?: 0 }
+            val prior = last?.key?.removePrefix(prefix)?.substringBefore('/')?.let { name -> Risk.entries.find { it.name == name } }
+            val due = warningAt(report.risk, prior, last?.lastAttempt, now) ?: return@mapNotNull null
+            val recovery = prior in setOf(Risk.BelowTarget, Risk.Unreachable) && report.risk in setOf(Risk.OnTrack, Risk.NearTarget)
+            val title = if (recovery || report.risk == Risk.OnTrack) "Attendance recovered"
+                else when (report.risk) {
+                    Risk.NearTarget -> "Attendance near target"
+                    Risk.Unreachable -> "Attendance target unreachable"
+                    else -> "Attendance below target"
+                }
+            val number = java.text.NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }
+            val current = number.format(requireNotNull(report.forecast.current) / 100)
+            val target = number.format(report.target / 10_000.0)
+            val action = if (report.forecast.achievable) {
+                if (report.forecast.remaining == 0) "No remaining sessions."
+                else "Attend at least ${report.forecast.required} of ${report.forecast.remaining} remaining sessions."
+            } else "Attend the remaining sessions and review any unresolved past confirmations."
+            Candidate(prefix + "${report.risk.name}/${last?.lastAttempt ?: "first"}", ReminderKind.Risk, title,
+                "${report.label}\n$current confirmed · $target goal · ${report.summary.counts.pending} pending\n$action",
+                deferQuiet(due, zone, snapshot.settings), reportSubject = report.key)
+        }
     }
 
     private fun Candidate.delivery(now: Long) = ReminderDelivery(key, lecture?.id, title, kind.name, at ?: now, updated = now)

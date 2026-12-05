@@ -114,7 +114,21 @@ Use a record’s editor to change an intention, correct a final result, update a
 
 Room schema 5 adds an indexed attendance history. The existing lecture-response row remains authoritative. Each new answer or correction writes its schedule snapshot, source, and timestamp in the same transaction. On startup, existing Phase 04 responses are entered in the history as legacy responses. Some detached legacy responses have no remaining module or room metadata. The original answers and available timing are retained. The upgrade preserves prior Room tables and DataStore preferences.
 
-Phase 06 will add advanced reports, trends, charts, target calculations, and low-attendance warnings.
+## Reports, targets, and forecasts
+
+Reports uses the authoritative attendance responses, timetable occurrences, and Calendar closure rules. Filter by active or archived semester, subject, day, week, month, custom dates, status, session type, or delivery mode. Confirmed composition and excluded outcomes have separate doughnut charts. Tap a segment or its legend to open matching Records. Subject comparison includes target-marked bars and sortable counts. Weekly and monthly trends show period or cumulative rates and leave gaps in periods without confirmed outcomes. Weeks begin Monday in the selected semester’s academic calendar. Reason charts use actual student absence reasons and distinct lecture cancellation reasons, including Unspecified when no validated reason was recorded.
+
+Overall attendance uses aggregated attended and absent counts. Each session counts once, including a rescheduled meeting. Pending, future, cancelled, and closed sessions are excluded from the denominator. A rate with no confirmed denominator is unavailable. Report results are local personal records. Attendance targets are personal goals, with precedence **module within its semester, then semester override, then global default**. The default is 80%, and the app accepts preset or custom values up to 100%.
+
+The calculator starts with confirmed attended A, confirmed absent B, and remaining eligible timetable sessions R. Historical report filters do not constrain its assumptions. For target fraction T, the minimum future attended count is `max(0, ceil(T × (A+B+R) − A))`. The goal is achievable when the denominator exists and that count is at most R. The maximum misses is R minus that count, when achievable. Best and worst outcomes are `(A+R)/(A+B+R)` and `A/(A+B+R)`. For T below 100%, consecutive recovery uses `max(0, ceil((T × (A+B) − A)/(1−T)))`. With no prior confirmations, at least one attendance is needed to produce a defined rate. Existing absences make consecutive recovery to 100% impossible. Target arithmetic uses integer basis points and rates round only for display.
+
+What-if edits do not write to attendance. The selected scenario assumes that every chosen future session takes place. If there are unresolved past sessions, optional bounds show what happens if those sessions were all attended or all missed. Those bounds assume the unresolved meetings were held.
+
+Attendance Risk alerts use the active semester’s confirmed subject outcomes and remaining eligible sessions. The near-target margin defaults to five percentage points and can be changed or disabled through attendance warning settings. The app warns on meaningful changes and recovery, with a 24-hour cooldown per module. It suppresses warnings without confirmed attendance. The existing reminder queue handles permission, master switch, quiet hours, alarm recovery, and delivery-attempt history. Alerts open the matching subject report.
+
+Room stays at schema 5. Reports derive from Room flows and run aggregation off the UI thread. DataStore holds targets, warning settings, and the trend preference. The existing reminder delivery table stores warning attempts for deduplication. Charts use native Compose Canvas and include text legends.
+
+On an Android device, verify small-screen and dark-theme Reports, chart drill-down, filters, calculator edits, and a correction that updates both Home and Reports. Then confirm a below-target alert, quiet-hour deferral, cooldown, and recovery. Offline Smart Chat is reserved for Phase 07, and export and backup are reserved for Phase 08.
 
 ### Manual Android verification
 

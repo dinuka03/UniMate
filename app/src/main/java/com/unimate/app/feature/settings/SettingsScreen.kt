@@ -69,6 +69,7 @@ fun SettingsScreen(
     onTimetables: () -> Unit,
     onPlanned: (PlannedFeature) -> Unit,
     onNotifications: (() -> Unit)? = null,
+    onAttendanceTargets: (() -> Unit)? = null,
 ) {
     ScreenContent {
         SettingsGroup(stringResource(R.string.settings_appearance)) {
@@ -96,7 +97,8 @@ fun SettingsScreen(
         SettingsGroup(stringResource(R.string.settings_academic)) {
             SettingsRow(stringResource(R.string.settings_active_semester), icon = R.drawable.ic_calendar, onClick = onSemesters)
             SettingsRow(stringResource(R.string.student_group), icon = R.drawable.ic_calendar, onClick = onTimetables)
-            PlannedRows(listOf(PlannedFeature.TARGET), R.drawable.ic_calendar, onPlanned)
+            if (onAttendanceTargets == null) PlannedRows(listOf(PlannedFeature.TARGET), R.drawable.ic_calendar, onPlanned)
+            else SettingsRow(stringResource(R.string.reports_target), icon = R.drawable.ic_reports, onClick = onAttendanceTargets)
             SettingsRow(stringResource(R.string.semester_manage), icon = R.drawable.ic_calendar, onClick = onSemesters)
             SettingsRow(stringResource(R.string.timetable_manage), icon = R.drawable.ic_settings, onClick = onTimetables)
         }

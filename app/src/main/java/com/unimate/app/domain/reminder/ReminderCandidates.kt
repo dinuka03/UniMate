@@ -19,6 +19,7 @@ data class LectureSlot(
     val title: String,
     val details: String,
     val cancelled: Boolean = false,
+    val attendance: String? = null,
 ) {
     val timing get() = "$starts/$ends"
 }
@@ -33,6 +34,7 @@ data class Candidate(
     val question: Question? = null,
     val cadence: Cadence = Cadence(),
     val availableAt: Long? = at,
+    val reportSubject: com.unimate.app.domain.analytics.SubjectKey? = null,
 )
 
 fun lectureCandidate(
@@ -97,16 +99,19 @@ fun agendaCandidates(
         }
         val dayEnd = millis(day.plusDays(1), 0, zone)
         if (settings.daily && (rows.isNotEmpty() || academic.any { it.date == day })) {
-            addOnce("daily/$day", ReminderKind.Daily, "Daily activity summary", summary,
+            addOnce("daily/$day", ReminderKind.Daily, "Daily activity summary",
+                summary + "\nConfirmed: ${rows.count { it.attendance == "yes" }} attended · ${rows.count { it.attendance == "no" }} absent",
                 millis(day, settings.dailyMinute, zone), dayEnd)
         }
         if (settings.weekly && day.dayOfWeek.value == 7) {
             val from = day.minusDays(6)
-            val count = lectures.count { !it.cancelled && it.date in from..day }
+            val week = lectures.filter { !it.cancelled && it.date in from..day }
+            val count = week.size
             val entries = visibleEvents.filter { it.details.category in academicCategories }
                 .sumOf { it.occurrences(from, day).count() }
             addOnce("weekly/$day", ReminderKind.Weekly, "Weekly activity summary",
-                "$from – $day\n$count scheduled lectures · $entries academic events",
+                "$from – $day\n$count scheduled lectures · $entries academic events" +
+                    "\nConfirmed: ${week.count { it.attendance == "yes" }} attended · ${week.count { it.attendance == "no" }} absent",
                 millis(day, settings.weeklyMinute, zone), dayEnd)
         }
     }

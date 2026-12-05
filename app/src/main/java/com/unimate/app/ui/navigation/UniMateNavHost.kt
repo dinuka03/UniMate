@@ -51,6 +51,16 @@ import com.unimate.app.feature.lecture.LectureWorkflowScreen
 import com.unimate.app.feature.onboarding.OnboardingScreen
 import com.unimate.app.feature.reports.AttendanceCalculatorScreen
 import com.unimate.app.feature.reports.ReportsScreen
+import com.unimate.app.feature.reports.AnalyticsScreen
+import com.unimate.app.feature.reports.AnalyticsState
+import com.unimate.app.feature.reports.AnalyticsViewModel
+import com.unimate.app.feature.reports.AttendanceTargets
+import com.unimate.app.feature.reports.HomeAnalytics
+import com.unimate.app.feature.reports.ReportLink
+import com.unimate.app.feature.reports.SmartCalculator
+import com.unimate.app.domain.analytics.SubjectKey
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import com.unimate.app.feature.settings.AboutScreen
 import com.unimate.app.feature.settings.LanguageScreen
 import com.unimate.app.feature.settings.MoreScreen
@@ -97,6 +107,7 @@ fun UniMateNavHost(
     reminderLink: ReminderLink? = null,
     onReminderLinkOpened: () -> Unit = {},
     attendance: AttendanceViewModel? = null,
+    analytics: AnalyticsViewModel? = null,
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
     val currentHome by rememberUpdatedState(home)
@@ -107,6 +118,15 @@ fun UniMateNavHost(
     val currentAttendance by rememberUpdatedState(attendanceState)
     val attendanceClock = attendance?.clock?.collectAsStateWithLifecycle()?.value ?: 0L
     val currentClock by rememberUpdatedState(attendanceClock)
+    val analyticsValue = analytics?.state?.collectAsStateWithLifecycle()?.value ?: AnalyticsState()
+    val reportState by rememberUpdatedState(analyticsValue)
+    val reportScope = rememberCoroutineScope()
+    var reportSemester by rememberSaveable { mutableStateOf<Long?>(null) }
+    var reportModule by rememberSaveable { mutableStateOf<Long?>(null) }
+    var reportNonce by rememberSaveable { mutableStateOf<Long?>(null) }
+    var toolSemester by rememberSaveable { mutableStateOf<Long?>(null) }
+    var toolModule by rememberSaveable { mutableStateOf<Long?>(null) }
+    var recordLink by remember { mutableStateOf<ReportLink?>(null) }
     val nav = rememberNavController()
     var reminderOccurrence by rememberSaveable { mutableStateOf<String?>(null) }
     var reminderNavigation by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -140,6 +160,16 @@ fun UniMateNavHost(
     val openImport = { schedule.fresh(); open(Destination.IMPORT) }
     val openDetails: (String) -> Unit = { lectureId=it; open(Destination.LECTURE_DETAILS) }
     val openRecord: (String) -> Unit = { recordId=it; open(Destination.RECORD_DETAILS) }
+    val openReports: () -> Unit = {
+        reportSemester=null; reportModule=null; reportNonce=null
+        open(Destination.REPORTS)
+    }
+    val openTool: (Destination, Long?, SubjectKey?) -> Unit = { route, term, subject ->
+        toolSemester=subject?.semester ?: term
+        toolModule=subject?.module
+        open(route)
+    }
+    fun subject(term: Long?, module: Long?) = if (term != null && module != null) SubjectKey(term,module) else null
     val addCalendarEvent: () -> Unit = {
         val holiday = calendarTab == CalendarTab.HOLIDAYS
         nav.navigate("calendar/add/$calendarDay/$holiday") { launchSingleTop = true }
@@ -149,7 +179,12 @@ fun UniMateNavHost(
     LaunchedEffect(reminderLink, preferences.onboarded, entry == null) {
         val link = reminderLink ?: return@LaunchedEffect
         if (!preferences.onboarded || entry == null) return@LaunchedEffect
-        if (link.today) {
+        if (link.subject != null) {
+            reportSemester=link.subject.semester
+            reportModule=link.subject.module
+            reportNonce=link.nonce
+            open(Destination.REPORTS)
+        } else if (link.today) {
             todayRequest = link.nonce
             open(Destination.TIMETABLE)
         } else {
@@ -236,6 +271,7 @@ fun UniMateNavHost(
                 }
                 val nextTime = next?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
                 HomeScreen(currentHome,openImport,now,dashboard) {
+                    if (analytics != null) HomeAnalytics(reportState,openReports)
                     currentReminders?.let { ui ->
                         HomeReminders(ui, nextTime?.let { java.time.Duration.between(now,it).toMinutes() }) { id ->
                             reminderOccurrence = id
@@ -344,15 +380,30 @@ fun UniMateNavHost(
                     }
                 }
             }
-            screen(Destination.RECORDS) { RecordsScreen(openRecord, currentAttendance, currentClock) }
+            screen(Destination.RECORDS) {
+                androidx.compose.runtime.key(recordLink) { RecordsScreen(openRecord, currentAttendance, currentClock, recordLink) }
+            }
             screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen(attendance, recordId) }
             screen(Destination.REPORTS) {
-                val counts = (currentAttendance as? AttendanceState.Ready)?.let { state ->
-                    totals(state.records.map { it.decision(currentClock) })
+                if (analytics == null) ReportsScreen({ open(Destination.CALCULATOR) })
+                else androidx.compose.runtime.key(reportNonce) {
+                    AnalyticsScreen(reportState,subject(reportSemester,reportModule),
+                        { link -> recordLink=link; open(Destination.RECORDS) },
+                        { term, key -> openTool(Destination.CALCULATOR,term,key) },
+                        { term, key -> openTool(Destination.ATTENDANCE_TARGETS,term,key) },
+                        { monthly -> reportScope.launch {
+                            try { analytics.preferences.edit { it.copy(preferMonthlyTrend=monthly) } }
+                            catch (e: java.io.IOException) { android.util.Log.w("UniMateReports","Could not save trend preference",e) }
+                        } })
                 }
-                ReportsScreen({ open(Destination.CALCULATOR) }, totals = counts)
             }
-            screen(Destination.CALCULATOR) { AttendanceCalculatorScreen() }
+            screen(Destination.CALCULATOR) {
+                if (analytics == null) AttendanceCalculatorScreen()
+                else SmartCalculator(reportState,toolSemester,subject(toolSemester,toolModule))
+            }
+            screen(Destination.ATTENDANCE_TARGETS) {
+                if (analytics != null) AttendanceTargets(analytics,reportState,toolSemester,subject(toolSemester,toolModule))
+            }
             screen(Destination.MORE) {
                 MoreScreen({ open(Destination.SETTINGS) }, { open(Destination.WORKFLOW) }, { open(Destination.ABOUT) }, planned)
             }
@@ -362,6 +413,7 @@ fun UniMateNavHost(
                     { open(Destination.LANGUAGE) }, { open(Destination.SEMESTERS) },
                     { open(Destination.TIMETABLE_MANAGEMENT) }, planned,
                     onNotifications = if (currentReminders != null) {{ open(Destination.NOTIFICATIONS) }} else null,
+                    onAttendanceTargets = if (analytics != null) {{ openTool(Destination.ATTENDANCE_TARGETS,null,null) }} else null,
                 )
             }
             screen(Destination.NOTIFICATIONS) {

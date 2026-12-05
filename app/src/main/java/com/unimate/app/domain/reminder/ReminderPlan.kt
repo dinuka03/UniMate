@@ -24,7 +24,7 @@ enum class Reason(val label: String, val cancellation: Boolean) {
     Sick("Sick", false), Personal("Personal Reason", false), Transport("Transport Problem", false),
     Overslept("Overslept", false), Family("Family Reason", false), Internet("Internet Problem", false), OtherAbsence("Other", false),
 }
-enum class ReminderKind { Morning, Daily, Weekly, Event, Availability, Intention, Attendance, Pending }
+enum class ReminderKind { Morning, Daily, Weekly, Event, Availability, Intention, Attendance, Pending, Risk }
 
 data class NoticeSettings(
     val enabled: Boolean = true,
