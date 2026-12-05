@@ -41,9 +41,12 @@ fun TimetableScreen(
     onCalendar: () -> Unit,
     onManage: () -> Unit,
     lecturesOn: (LocalDate) -> List<LectureDisplay> = { emptyList() },
+    onLecture: ((LocalDate,Int)->Unit)? = null,
+    semesterActive: Boolean = false,
+    today: LocalDate = LocalDate.now(),
 ) {
     var view by rememberSaveable { mutableStateOf(TimetableView.WEEK) }
-    var selectedDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
+    var selectedDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
     val date = LocalDate.ofEpochDay(selectedDay)
     val firstDay = date.with(WeekFields.of(Locale.getDefault()).dayOfWeek(), 1)
     val increment = if (view == TimetableView.WEEK) 7L else 1L
@@ -69,17 +72,21 @@ fun TimetableScreen(
                 SupportingText(friendlyDate(date))
             }
         }
-        val lectures = lecturesOn(date)
+        val weekDays = if (view == TimetableView.WEEK && semesterActive) (0L..6L).map(firstDay::plusDays) else listOf(date)
+        val lectures = weekDays.flatMap { day -> lecturesOn(day).mapIndexed { index, lecture -> Triple(day,index,lecture) } }
         if (lectures.isEmpty()) {
             EmptyState(
                 stringResource(R.string.calendar_no_lectures),
-                stringResource(R.string.timetable_empty),
+                if (semesterActive) friendlyDate(date) else stringResource(R.string.timetable_empty),
                 R.drawable.ic_calendar,
                 stringResource(R.string.action_import),
                 onImport,
             )
         } else {
-            lectures.forEach { LectureCard(it) }
+            lectures.groupBy { it.first }.forEach { (day, rows) ->
+                if (weekDays.size > 1) SectionHeader(friendlyDate(day))
+                rows.forEach { (_, index, lecture) -> LectureCard(lecture,onLecture?.let { { it(day,index) } }) }
+            }
         }
         Panel {
             SettingsRow(stringResource(R.string.cal_open_calendar), icon = R.drawable.ic_month_grid, onClick = onCalendar)
@@ -89,45 +96,12 @@ fun TimetableScreen(
 }
 
 @Composable
-fun TimetableEditorScreen(onImport: () -> Unit) {
-    ScreenContent {
-        EmptyState(
-            stringResource(R.string.home_empty_title), stringResource(R.string.timetable_edit_planned),
-            R.drawable.ic_calendar, stringResource(R.string.action_import), onImport,
-        )
-    }
-}
-
-@Composable
-fun TimetableManagementScreen(onImport: () -> Unit, onSemesters: () -> Unit, onEdit: () -> Unit, onDetails: () -> Unit) {
+fun TimetableManagementScreen(onImport: () -> Unit, onSemesters: () -> Unit, onEdit: () -> Unit) {
     ScreenContent {
         Panel {
             SettingsRow(stringResource(R.string.action_import), icon = R.drawable.ic_upload, onClick = onImport)
             SettingsRow(stringResource(R.string.semester_manage), icon = R.drawable.ic_calendar, onClick = onSemesters)
-            SettingsRow(stringResource(R.string.timetable_edit), stringResource(R.string.planned), R.drawable.ic_settings, onEdit)
-            SettingsRow(stringResource(R.string.lecture_details), icon = R.drawable.ic_file, onClick = onDetails)
-        }
-    }
-}
-
-@Composable
-fun SemesterManagementScreen(state: HomeUiState, onImport: () -> Unit) {
-    ScreenContent {
-        when (state) {
-            HomeUiState.Loading -> LoadingState()
-            HomeUiState.Unavailable -> ErrorState(stringResource(R.string.home_load_failure))
-            is HomeUiState.Ready -> {
-                if (state.semesters.isEmpty()) {
-                    EmptyState(
-                        stringResource(R.string.semester_empty), stringResource(R.string.semester_planned),
-                        R.drawable.ic_calendar, stringResource(R.string.action_import), onImport,
-                    )
-                } else {
-                    SectionHeader(stringResource(R.string.home_semesters))
-                    state.semesters.forEach { Panel { Text(it.name, style = MaterialTheme.typography.titleMedium) } }
-                    SupportingText(stringResource(R.string.semester_planned))
-                }
-            }
+            SettingsRow(stringResource(R.string.timetable_edit), null, R.drawable.ic_settings, onEdit)
         }
     }
 }

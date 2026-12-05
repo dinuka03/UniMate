@@ -116,6 +116,7 @@ class UniMateNavigationTest {
 
     private fun showApp(onboarded: Boolean = true, width: Dp? = null) {
         val model = CalendarViewModel(CalendarRepository(database)) { emptyList() }
+        val schedule = com.unimate.app.feature.timetable.ScheduleViewModel(com.unimate.app.data.repository.ScheduleRepository(database,CalendarRepository(database)))
         compose.setContent {
             var preferences by remember { mutableStateOf(AppPreferences(onboarded = onboarded)) }
             UniMateTheme(darkTheme = preferences.themeMode == ThemeMode.DARK) {
@@ -124,6 +125,7 @@ class UniMateNavigationTest {
                     home = HomeUiState.Ready(emptyList()),
                     preferences = preferences,
                     calendar = model,
+                    schedule = schedule,
                     saveFailed = false,
                     onThemeChange = { preferences = preferences.copy(themeMode = it) },
                     onOnboardingComplete = { preferences = preferences.copy(onboarded = true) },

@@ -33,9 +33,9 @@ data class DashboardSchedule(
     val semester: String,
     val today: List<LectureDisplay>,
     val next: LectureDisplay?,
-    val attending: Int,
-    val notAttending: Int,
-    val pending: Int,
+    val attending: Int?,
+    val notAttending: Int?,
+    val pending: Int?,
 )
 
 @Composable

@@ -28,6 +28,9 @@ class MainActivity : ComponentActivity() {
     private val app: UniMateApplication
         get() = application as UniMateApplication
 
+    private val scheduleViewModel by viewModels<com.unimate.app.feature.timetable.ScheduleViewModel> {
+        viewModelFactory { initializer { com.unimate.app.feature.timetable.ScheduleViewModel(app.scheduleRepository) } }
+    }
     private val homeViewModel by viewModels<HomeViewModel> {
         viewModelFactory { initializer { HomeViewModel(app.semesterRepository) } }
     }
@@ -72,6 +75,7 @@ class MainActivity : ComponentActivity() {
             UniMateTheme(darkTheme) {
                 UniMateNavHost(
                     home = home,
+                    schedule = scheduleViewModel,
                     preferences = settings,
                     calendar = calendarViewModel,
                     saveFailed = saveFailed,

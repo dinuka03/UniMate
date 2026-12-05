@@ -1,5 +1,7 @@
 package com.unimate.app.data.local
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -12,6 +14,15 @@ import kotlinx.coroutines.flow.Flow
 data class SemesterEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    val start: String? = null,
+    val end: String? = null,
+    val zone: String? = null,
+    val institution: String? = null,
+    val faculty: String? = null,
+    val batch: String? = null,
+    val year: String? = null,
+    @ColumnInfo(defaultValue="0") val active: Boolean = false,
+    @ColumnInfo(defaultValue="0") val archived: Boolean = false,
 )
 
 @Dao
@@ -21,11 +32,14 @@ interface SemesterDao {
 }
 
 @Database(
-    entities = [SemesterEntity::class, HolidayCatalogEntity::class, CalendarEventEntity::class],
-    version = 2,
+    entities = [SemesterEntity::class, HolidayCatalogEntity::class, CalendarEventEntity::class,
+        VersionEntity::class,ModuleEntity::class,RuleEntity::class,OccurrenceEntity::class,OverrideEntity::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 2, to = 3)],
     exportSchema = true,
 )
 abstract class UniMateDatabase : RoomDatabase() {
+    abstract fun scheduleDao(): ScheduleDao
     abstract fun semesterDao(): SemesterDao
     abstract fun calendarDao(): CalendarDao
 }

@@ -83,6 +83,7 @@ internal enum class CalendarTab(val label: Int) {
 @Composable
 internal fun AdvancedCalendarScreen(
     model: CalendarViewModel,
+    lectures: List<EventOccurrence> = emptyList(),
     selectedDay: LocalDate,
     onSelectDay: (LocalDate) -> Unit,
     tab: CalendarTab,
@@ -121,7 +122,9 @@ internal fun AdvancedCalendarScreen(
     val upcoming = if (tab == CalendarTab.CALENDAR) upcomingFlow.calendarState().value else null
     val saved = if (tab == CalendarTab.EVENTS) model.savedEvents.calendarState().value else null
     val catalogs = if (tab == CalendarTab.HOLIDAYS) model.catalogs.calendarState().value else null
-    val dateEvents = window?.getOrNull().orEmpty()
+    val dateEvents = remember(window,lectures,rangeStart,rangeEnd) {
+        (window?.getOrNull().orEmpty()+lectures.filter { it.date in rangeStart..rangeEnd }).sortedWith(compareBy({it.date},{it.event.details.startTime}))
+    }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -167,7 +170,7 @@ internal fun AdvancedCalendarScreen(
                         SectionHeader(stringResource(R.string.cal_upcoming))
                         SupportingText(stringResource(R.string.cal_upcoming_range))
                     }
-                    val next = upcoming?.getOrNull().orEmpty()
+                    val next = (upcoming?.getOrNull().orEmpty()+lectures.filter { it.date in today..today.plusDays(89) }).sortedWith(compareBy({it.date},{it.event.details.startTime}))
                     item {
                         CalendarLoadState(upcoming) {
                             if (next.isEmpty()) SupportingText(stringResource(R.string.cal_no_upcoming))
@@ -177,7 +180,7 @@ internal fun AdvancedCalendarScreen(
                 }
                 CalendarTab.EVENTS -> {
                     item { CalendarFilter(query, { query = it }, category, { category = it }) }
-                    val filtered = filterEvents(saved?.getOrNull().orEmpty(), query, category)
+                    val filtered = filterEvents(saved?.getOrNull().orEmpty()+lectures.map { it.event }, query, category)
                     item {
                         CalendarLoadState(saved) {
                             if (filtered.isEmpty() && query.isBlank() && category == null) {

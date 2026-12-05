@@ -53,12 +53,16 @@ import com.unimate.app.feature.settings.NotificationsScreen
 import com.unimate.app.feature.settings.PlannedFeature
 import com.unimate.app.feature.settings.PlannedFeatureScreen
 import com.unimate.app.feature.settings.SettingsScreen
-import com.unimate.app.feature.timetable.ImportDraft
-import com.unimate.app.feature.timetable.ImportDraftSaver
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
+import com.unimate.app.feature.timetable.ScheduleViewModel
+import com.unimate.app.feature.timetable.ScheduledDetails
+import com.unimate.app.feature.timetable.display
+import com.unimate.app.feature.home.DashboardSchedule
+import java.time.LocalDateTime
 import com.unimate.app.feature.timetable.ImportPreviewScreen
 import com.unimate.app.feature.timetable.ImportTimetableScreen
 import com.unimate.app.feature.timetable.SemesterManagementScreen
-import com.unimate.app.feature.timetable.TimetableEditorScreen
 import com.unimate.app.feature.timetable.TimetableManagementScreen
 import com.unimate.app.feature.timetable.TimetableScreen
 import com.unimate.app.ui.components.LectureDetailsScreen
@@ -72,6 +76,7 @@ private const val EDIT_EVENT = "calendar/edit/{id}"
 @Composable
 fun UniMateNavHost(
     home: HomeUiState,
+    schedule: ScheduleViewModel,
     preferences: AppPreferences,
     calendar: CalendarViewModel,
     saveFailed: Boolean,
@@ -84,7 +89,7 @@ fun UniMateNavHost(
     val currentPreferences by rememberUpdatedState(preferences)
     val currentSaveFailed by rememberUpdatedState(saveFailed)
     val nav = rememberNavController()
-    var draft by rememberSaveable(stateSaver = ImportDraftSaver) { mutableStateOf(ImportDraft()) }
+    var lectureId by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var calendarTab by rememberSaveable { mutableStateOf(CalendarTab.CALENDAR) }
     val entry by nav.currentBackStackEntryAsState()
@@ -109,7 +114,8 @@ fun UniMateNavHost(
     val open: (Destination) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val planned: (PlannedFeature) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val lecture: (LectureStep) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
-    val openImport = { open(Destination.IMPORT) }
+    val openImport = { schedule.fresh(); open(Destination.IMPORT) }
+    val openDetails: (String) -> Unit = { lectureId=it; open(Destination.LECTURE_DETAILS) }
     val addCalendarEvent: () -> Unit = {
         val holiday = calendarTab == CalendarTab.HOLIDAYS
         nav.navigate("calendar/add/$calendarDay/$holiday") { launchSingleTop = true }
@@ -164,20 +170,47 @@ fun UniMateNavHost(
     ) { padding ->
         NavHost(nav, start.route, Modifier.padding(padding).consumeWindowInsets(padding)) {
             screen(Destination.ONBOARDING) { OnboardingScreen(currentSaveFailed, onOnboardingComplete) }
-            screen(Destination.HOME) { HomeScreen(currentHome, openImport) }
+            screen(Destination.HOME) {
+                val active by schedule.active.collectAsStateWithLifecycle()
+                val rows by schedule.lectures.collectAsStateWithLifecycle()
+                val zone = schedule.zone()
+                var now by remember(zone) { mutableStateOf(LocalDateTime.now(zone)) }
+                LaunchedEffect(zone) {
+                    while (true) {
+                        kotlinx.coroutines.delay(30_000)
+                        now = LocalDateTime.now(zone)
+                    }
+                }
+                val dashboard = active?.let { sem ->
+                    val live=rows.filterNot { it.cancelled }
+                    DashboardSchedule(sem.name, live.filter { it.day==now.toLocalDate() }.map { it.display() },
+                        live.firstOrNull { LocalDateTime.of(it.day,java.time.LocalTime.parse(it.start))>=now }?.display(),
+                        null,null,null)
+                }
+                HomeScreen(currentHome,openImport,now,dashboard)
+            }
             screen(Destination.TIMETABLE) {
-                TimetableScreen(openImport, { open(Destination.CALENDAR) }, { open(Destination.TIMETABLE_MANAGEMENT) })
+                val rows by schedule.lectures.collectAsStateWithLifecycle()
+                val active by schedule.active.collectAsStateWithLifecycle()
+                TimetableScreen(openImport, { open(Destination.CALENDAR) }, { open(Destination.TIMETABLE_MANAGEMENT) },
+                    lecturesOn={ day -> rows.filter { it.day==day }.map { it.display() } },
+                    onLecture={ day,index -> rows.filter { it.day==day }.getOrNull(index)?.let { openDetails(it.row.occurrenceId) } },
+                    semesterActive=active!=null,today=LocalDate.now(schedule.zone()))
             }
             screen(Destination.CALENDAR) {
+                val rows by schedule.lectures.collectAsStateWithLifecycle()
+                val lectureEvents=remember(rows) { rows.map { it.calendarEntry() } }
                 AdvancedCalendarScreen(
                     calendar,
                     selectedDay = LocalDate.ofEpochDay(calendarDay),
+                    lectures=lectureEvents,
                     onSelectDay = { calendarDay = it.toEpochDay() },
                     tab = calendarTab,
                     onTab = { calendarTab = it },
                     onAdd = addCalendarEvent,
                     onOpen = { occurrence ->
-                        nav.navigate("calendar/event/${Uri.encode(occurrence.event.id)}/${occurrence.date.toEpochDay()}") {
+                        if(occurrence.event.id.startsWith("schedule/")) openDetails(occurrence.event.id.removePrefix("schedule/"))
+                        else nav.navigate("calendar/event/${Uri.encode(occurrence.event.id)}/${occurrence.date.toEpochDay()}") {
                             launchSingleTop = true
                         }
                     },
@@ -214,18 +247,25 @@ fun UniMateNavHost(
                 )
             }
             screen(Destination.IMPORT) {
-                ImportTimetableScreen(draft, { transform -> draft = transform(draft) }) { open(Destination.IMPORT_PREVIEW) }
+                ImportTimetableScreen(schedule) { open(Destination.IMPORT_PREVIEW) }
             }
-            screen(Destination.IMPORT_PREVIEW) { ImportPreviewScreen(draft) }
-            screen(Destination.SEMESTERS) { SemesterManagementScreen(currentHome, openImport) }
+            screen(Destination.IMPORT_PREVIEW) {
+                ImportPreviewScreen(schedule,{
+                    if(nav.previousBackStackEntry?.destination?.route==Destination.IMPORT.route) nav.popBackStack()
+                    else open(Destination.IMPORT)
+                }) {
+                    nav.navigate(Destination.TIMETABLE.route) { popUpTo(Destination.HOME.route); launchSingleTop=true }
+                }
+            }
+            screen(Destination.SEMESTERS) { SemesterManagementScreen(schedule,openImport) {open(Destination.IMPORT)} }
             screen(Destination.TIMETABLE_MANAGEMENT) {
                 TimetableManagementScreen(
                     openImport, { open(Destination.SEMESTERS) },
-                    { open(Destination.EDIT_TIMETABLE) }, { open(Destination.LECTURE_DETAILS) },
+                    { open(Destination.EDIT_TIMETABLE) },
                 )
             }
-            screen(Destination.EDIT_TIMETABLE) { TimetableEditorScreen(openImport) }
-            screen(Destination.LECTURE_DETAILS) { LectureDetailsScreen() }
+            screen(Destination.EDIT_TIMETABLE) { SemesterManagementScreen(schedule,openImport) { open(Destination.IMPORT_PREVIEW) } }
+            screen(Destination.LECTURE_DETAILS) { ScheduledDetails(schedule,lectureId) { nav.popBackStack() } }
             screen(Destination.RECORDS) { RecordsScreen(onDetails = { open(Destination.RECORD_DETAILS) }) }
             screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen() }
             screen(Destination.REPORTS) { ReportsScreen({ open(Destination.CALCULATOR) }) }

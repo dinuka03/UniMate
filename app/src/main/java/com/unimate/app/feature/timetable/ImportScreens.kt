@@ -1,141 +1,186 @@
 package com.unimate.app.feature.timetable
 
-import android.content.ContentResolver
-import android.net.Uri
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.unimate.app.R
-import com.unimate.app.ui.components.DateField
-import com.unimate.app.ui.components.DetailRow
-import com.unimate.app.ui.components.EmptyState
-import com.unimate.app.ui.components.ErrorState
-import com.unimate.app.ui.components.InfoStrip
-import com.unimate.app.ui.components.Panel
-import com.unimate.app.ui.components.PrimaryButton
-import com.unimate.app.ui.components.ScreenContent
-import com.unimate.app.ui.components.SecondaryButton
-import com.unimate.app.ui.components.SectionHeader
-import com.unimate.app.ui.components.SupportingText
-import com.unimate.app.ui.components.friendlyDate
+import com.unimate.app.domain.timetable.*
+import com.unimate.app.ui.components.*
+import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.FormatStyle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-
-val ImportDraftSaver = listSaver(
-    save = { draft: ImportDraft ->
-        listOf(draft.academicYear, draft.semesterName, draft.start?.toString().orEmpty(),
-            draft.end?.toString().orEmpty(), draft.group, draft.fileName)
-    },
-    restore = { items ->
-        ImportDraft(items[0], items[1], items[2].takeIf(String::isNotEmpty)?.let(LocalDate::parse),
-            items[3].takeIf(String::isNotEmpty)?.let(LocalDate::parse), items[4], items[5])
-    },
-)
+import java.time.ZoneId
 
 @Composable
-fun ImportTimetableScreen(draft: ImportDraft, update: ((ImportDraft) -> ImportDraft) -> Unit, onReview: () -> Unit) {
-    val resolver = LocalContext.current.contentResolver
-    var requestedFile by remember { mutableStateOf<Uri?>(null) }
-    var fileError by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) requestedFile = uri
-    }
-    LaunchedEffect(requestedFile) {
-        val uri = requestedFile ?: return@LaunchedEffect
-        val name = withContext(Dispatchers.IO) { timetableFileName(resolver, uri) }
-        fileError = name == null
-        if (name != null) update { it.copy(fileName = name) }
-        requestedFile = null
-    }
+internal fun Field(label: String,value: String,change: (String)->Unit) {
+    OutlinedTextField(value,change,Modifier.fillMaxWidth(),singleLine=true,label={ Text(label) })
+}
 
+@Composable
+internal fun ScheduleStatus(model: ScheduleViewModel) {
+    if(model.error.isNotEmpty()) ErrorState(model.error)
+    if(model.progress.isNotEmpty()) {
+        SupportingText(model.progress)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+        SecondaryButton("Cancel",{model.cancel()})
+    }
+}
+
+@Composable
+fun ImportTimetableScreen(model: ScheduleViewModel,onReview: ()->Unit) {
+    val resolver=LocalContext.current.contentResolver
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if(uri!=null) model.import(resolver,uri) }
+    val draft=model.draft
+    val semesters by model.semesters.collectAsStateWithLifecycle()
+    DisposableEffect(model) { onDispose { model.cancel() } }
     ScreenContent {
         SectionHeader(stringResource(R.string.import_heading))
         Panel {
-            ImportTextField(draft.academicYear, R.string.academic_year) { value -> update { it.copy(academicYear = value) } }
-            ImportTextField(draft.semesterName, R.string.semester_name) { value -> update { it.copy(semesterName = value) } }
-            DateField(stringResource(R.string.date_select_start), draft.start, { date -> update { it.copy(start = date) } }, Modifier.fillMaxWidth())
-            DateField(stringResource(R.string.date_select_end), draft.end, { date -> update { it.copy(end = date) } }, Modifier.fillMaxWidth())
-            if (draft.start != null && draft.end != null && !draft.hasValidDates) {
-                ErrorState(stringResource(R.string.date_invalid_range))
+            SupportingText(if(draft.semesterId==null) "Create a semester" else "Updating ${draft.name}")
+            if(draft.semesterId!=null) SecondaryButton("Create a new semester",{model.fresh()})
+            semesters.filter { !it.archived && it.id!=draft.semesterId }.forEach {
+                SecondaryButton("Update ${it.name}",{model.edit(it.id,null) {}})
             }
-            ImportTextField(draft.group, R.string.student_group_optional) { value -> update { it.copy(group = value) } }
         }
-        SectionHeader(stringResource(R.string.import_file))
         Panel {
-            if (draft.fileName.isNotEmpty()) DetailRow(stringResource(R.string.import_file), draft.fileName)
-            SupportingText(stringResource(R.string.import_file_types))
-            if (fileError) ErrorState(stringResource(R.string.import_file_error))
-            SecondaryButton(
-                stringResource(R.string.import_choose_file),
-                { picker.launch(arrayOf("application/pdf", "image/*")) },
-                Modifier.fillMaxWidth(),
-                R.drawable.ic_upload,
-                enabled = requestedFile == null,
-            )
+            SupportingText("Choose a timetable PDF with selectable text. JPG, PNG and scanned documents use manual entry.")
+            SecondaryButton(stringResource(R.string.import_choose_file),{
+                picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))
+            },icon=R.drawable.ic_upload,enabled=model.progress.isEmpty())
+            if(draft.source.isNotBlank()) SupportingText("${draft.source} · ${draft.rules.size} sessions")
+            if(model.error.isNotEmpty()) SupportingText("You can still create or correct the timetable manually.")
         }
-        if (!draft.canReview) SupportingText(stringResource(R.string.import_required))
-        PrimaryButton(stringResource(R.string.action_review), onReview, Modifier.fillMaxWidth(), enabled = draft.canReview)
+        ScheduleStatus(model)
+        Panel {
+            Field("Semester name",draft.name) { model.draft=draft.copy(name=it) }
+            DateField("Semester starts",date(draft.start),{model.draft=draft.copy(start=it.toString())})
+            DateField("Semester ends",date(draft.end),{model.draft=draft.copy(end=it.toString())})
+            Field("Academic year",draft.year) { model.draft=draft.copy(year=it) }
+            Field("Faculty",draft.faculty) { model.draft=draft.copy(faculty=it) }
+            Field("Institution",draft.institution) { model.draft=draft.copy(institution=it) }
+            Field("Batch",draft.batch) { model.draft=draft.copy(batch=it) }
+            Field("Academic time zone",draft.zone) { model.draft=draft.copy(zone=it) }
+            Field("Timetable version",draft.versionLabel) { model.draft=draft.copy(versionLabel=it) }
+        }
+        PrimaryButton(if(draft.rules.isEmpty()) "Continue to manual entry" else "Review extracted sessions",onReview,
+            enabled=model.progress.isEmpty())
     }
 }
 
 @Composable
-private fun ImportTextField(value: String, label: Int, onChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        label = { Text(stringResource(label)) },
-    )
-}
-
-private fun timetableFileName(resolver: ContentResolver, uri: Uri): String? {
-    return try {
-        val type = resolver.getType(uri)
-        if (type != null && type != "application/pdf" && !type.startsWith("image/")) return null
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0)?.takeIf(String::isNotBlank) else null
-        } ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf(String::isNotBlank)
-    } catch (_: SecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
+fun ImportPreviewScreen(model: ScheduleViewModel,onMetadata: ()->Unit,done: ()->Unit) {
+    val draft=model.draft
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    var grouping by rememberSaveable { mutableStateOf("Day") }
+    val row=draft.rules.firstOrNull { it.ruleId==editing }
+    val changeRules: (List<SessionRule>)->Unit={model.draft=draft.copy(rules=it)}
+    if(row!=null) {
+        RuleEditor(row,{ edited -> changeRules(draft.rules.map { if(it.ruleId==edited.ruleId) edited else it }); editing=null },
+            {changeRules(draft.rules-row);editing=null},{editing=null})
+        return
     }
-}
-
-@Composable
-fun ImportPreviewScreen(draft: ImportDraft) {
+    val today=LocalDate.now(runCatching { ZoneId.of(draft.zone) }.getOrDefault(ZoneId.systemDefault()))
+    val problem=draft.problem(today)
+    val overlaps=remember(draft) { conflicts(draft) }
+    val changes=remember(draft.rules,model.original) { compareRules(model.original,draft.rules) }
+    if(confirm) ConfirmationDialog("Activate this timetable?",
+        "Confirm the semester dates, selected subjects, groups, session times and recurrence. ${draft.rules.count { it.included }} rules selected. ${overlaps.size} overlap warnings.",
+        "Confirm and activate",{confirm=false},{confirm=false;model.save(done)})
     ScreenContent {
-        InfoStrip(stringResource(R.string.import_preview_notice))
-        if (draft.canReview) {
+        SectionHeader(draft.name.ifBlank { "Timetable review" })
+        SupportingText("${draft.start} – ${draft.end} · ${draft.zone}")
+        SecondaryButton("Edit semester details",onMetadata)
+        draft.warnings.forEach { InfoStrip(it) }
+        if(draft.baseVersion!=null) {
+            DateField("Changes effective from",date(draft.effective),{model.draft=draft.copy(effective=it.toString())})
             Panel {
-                DetailRow(stringResource(R.string.import_file), draft.fileName)
-                DetailRow(stringResource(R.string.academic_year), draft.academicYear.trim())
-                DetailRow(stringResource(R.string.semester_name), draft.semesterName.trim())
-                draft.start?.let { DetailRow(stringResource(R.string.date_select_start), friendlyDate(it, FormatStyle.MEDIUM)) }
-                draft.end?.let { DetailRow(stringResource(R.string.date_select_end), friendlyDate(it, FormatStyle.MEDIUM)) }
-                if (draft.group.isNotBlank()) DetailRow(stringResource(R.string.student_group), draft.group.trim())
+                SectionHeader("Version comparison")
+                listOf("Added" to changes.added,"Removed" to changes.removed,"Modified" to changes.modified).forEach { (label,rows) ->
+                    DetailRow(label,rows.size.toString())
+                    rows.forEach { SupportingText("${it.code} · ${DayOfWeek.of(it.weekday)} ${it.start} · ${it.groupName}") }
+                }
             }
         }
-        EmptyState(
-            stringResource(R.string.import_no_extraction),
-            stringResource(R.string.import_no_extraction_body),
-            R.drawable.ic_file,
-        )
+        if(draft.rules.isNotEmpty()) Panel {
+            SectionHeader("Subjects and groups")
+            SupportingText("Choose subjects, then the groups you attend. Each session can also be selected individually.")
+            draft.rules.groupBy { it.code }.forEach { (code,rows) ->
+                val selected=rows.any { it.included }
+                Toggle(code.ifBlank { "Unnamed module" },selected) { checked ->
+                    changeRules(draft.rules.map { if(it.code==code) it.copy(included=checked) else it })
+                }
+                rows.map { it.groupName }.distinct().filter(String::isNotBlank).forEach { group ->
+                    Toggle("$code · $group",rows.any { it.groupName==group && it.included }) { checked ->
+                        changeRules(draft.rules.map { if(it.code==code && it.groupName==group) it.copy(included=checked) else it })
+                    }
+                }
+            }
+        }
+        SelectionPills(listOf("Day","Subject"),grouping,{grouping=it}) { it }
+        val sorted=draft.rules.sortedWith(compareBy({it.weekday},{it.start},{it.code}))
+        sorted.groupBy { if(grouping=="Day") DayOfWeek.of(it.weekday).name else it.code }.forEach { (label,rows) ->
+            SectionHeader(label)
+            rows.forEach { r -> Panel {
+                Toggle("${r.code} · ${r.title}",r.included) { checked ->
+                    changeRules(draft.rules.map { if(it==r) it.copy(included=checked) else it })
+                }
+                SupportingText("${DayOfWeek.of(r.weekday)} ${r.start}–${r.end} · ${r.kind} · ${r.mode} · ${r.cycle} ${r.groupName}")
+                if(r.included) r.problem()?.let { ErrorState(it) }
+                SecondaryButton("Edit session",{editing=r.ruleId})
+            } }
+        }
+        SecondaryButton("Add session",{
+            val new=SessionRule()
+            changeRules(draft.rules+new)
+            editing=new.ruleId
+        },enabled=draft.rules.size<300)
+        overlaps.forEach { InfoStrip(it) }
+        if(problem!=null) ErrorState(problem)
+        ScheduleStatus(model)
+        PrimaryButton("Review and activate",{confirm=true},enabled=problem==null && model.progress.isEmpty())
+    }
+}
+
+@Composable
+private fun Toggle(label: String,checked: Boolean,change: (Boolean)->Unit) {
+    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) { Checkbox(checked,change); Text(label) }
+}
+
+@Composable
+private fun RuleEditor(initial: SessionRule,save: (SessionRule)->Unit,remove: ()->Unit,close: ()->Unit) {
+    var r by remember(initial.ruleId) { mutableStateOf(initial) }
+    var removing by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(onBack=close)
+    if(removing) ConfirmationDialog("Remove draft session?",initial.code,"Remove",{removing=false},remove)
+    ScreenContent {
+        SectionHeader("Edit session")
+        Panel {
+            Field("Module code",r.code){r=r.copy(code=it.trim().uppercase())}
+            Field("Module title",r.title){r=r.copy(title=it)}
+            Field("Credits",r.credits){r=r.copy(credits=it)}
+            Field("Lecturers",r.lecturer){r=r.copy(lecturer=it)}
+            SelectionPills(DayOfWeek.entries.toList(),DayOfWeek.of(r.weekday),{r=r.copy(weekday=it.value)}) { it.name.take(3) }
+            Field("Start (HH:mm)",r.start){r=r.copy(start=it)}
+            Field("End (HH:mm)",r.end){r=r.copy(end=it)}
+            Field("Room",r.room){r=r.copy(room=it)}
+            SelectionPills(Kind.entries,r.kind,{r=r.copy(kind=it)}) {it.name}
+            SelectionPills(Delivery.entries,r.mode,{r=r.copy(mode=it)}) {it.name}
+            Field("Group (blank for all)",r.groupName){r=r.copy(groupName=it)}
+            SelectionPills(Cycle.entries,r.cycle,{r=r.copy(cycle=it)}) {it.name}
+            if(r.cycle!=Cycle.Weekly) DateField("Confirmed occurrence date",date(r.anchor),{r=r.copy(anchor=it.toString())})
+            Field("Notes",r.notes){r=r.copy(notes=it)}
+        }
+        r.problem()?.let { ErrorState(it) }
+        PrimaryButton("Save draft session",{save(r)})
+        SecondaryButton("Remove session",{removing=true})
+        SecondaryButton("Back to review",close)
     }
 }

@@ -2,7 +2,7 @@
 
 Your Smart University Companion
 
-UniMate is a native, offline-first Android app for university timetables, lecture reminders, and attendance. Phase 02.1 adds a dedicated Calendar tab, a local event editor, and Sri Lankan holiday catalogs. The app also includes onboarding, local appearance preferences, timetable draft review, and lecture confirmation previews.
+UniMate is a native, offline-first Android app for university timetables, lecture reminders, and attendance. UniMate includes timetable import and review, semester scheduling, a local Calendar with Sri Lankan holiday catalogs, appearance preferences, and lecture confirmation previews.
 
 ## Set up the project
 
@@ -38,8 +38,8 @@ The Compose UI tests cover onboarding, the tab stack, compact six-tab navigation
 
 ## Phase 02 scope
 
-- The file picker accepts PDF and image documents. Review shows the selected file name and semester details as a draft. Schedule extraction, activation, editing, and storage are planned with Phase 03.
-- Lecture workflow previews exercise availability, intention, actual attendance, reasons, pending, and remind-later choices. Preview choices are temporary. Scheduling and attendance persistence are planned for later phases.
+- The file picker accepts selectable-text PDFs and offers manual transcription for scanned PDFs, JPG, and PNG. Review lets you correct extracted sessions before the app activates them.
+- Lecture workflow previews exercise availability, intention, actual attendance, reasons, pending, and remind-later choices. Preview choices are temporary. Notification scheduling and attendance persistence are planned for later phases.
 - The app supports system, light, and dark appearance. Settings identifies the Sinhala language option and scheduled features as planned. Android system backup and device transfer are excluded while the app-managed local backup feature is planned.
 - Original design references live in [references/](references/). The application uses native Compose layouts and dedicated vector branding assets. Sample lecture and attendance values appear in the debug preview source set.
 
@@ -74,7 +74,23 @@ closure-1	2028-02-14	2028-02-15	UNIVERSITY_HOLIDAY	Example campus closure
 
 Use the same catalog ID and year for a revision, and keep entry IDs stable. A confirmed revision replaces that catalog’s entries atomically, including removing entries omitted from the new file. Identical imports are idempotent and older verification dates are rejected. Use `lk-public` to update a bundled annual Sri Lankan catalog. Files with invalid metadata, dates, categories, or duplicate rows are rejected before persistence.
 
-Phase 02.1 uses Room schema **2**. The migration from schema 1 adds event and holiday catalog tables plus indexes and preserves semesters. Timetable scheduling, Android notification delivery, and attendance integration are planned for Phases 03, 04, and 05 respectively. Reminder choices are stored preferences now.
+Phase 03 uses Room schema **3**. The additive v2 to v3 migration preserves semester IDs, Calendar events, and holiday catalogs. It adds semester metadata, module IDs, versioned session rules and selections, dated occurrences, and occurrence overrides. The existing v1 to v2 migration remains in the upgrade path. DataStore preferences retain their existing format.
+
+## Import and manage a timetable
+
+Open Timetable or Semester management. Choose a new semester or an existing semester to revise, then open a file or enter sessions manually. Review the academic dates and time zone. Edit the sessions by day or subject, select the modules and module-specific groups you attend, and resolve the overlap warnings that apply to your selections. For every-other-week sessions, select an actual meeting date on the session weekday. Where two labs alternate in one slot, choose the meeting date for each lab. Choose Once and a specific date for an extra class.
+
+Activate after confirming the draft. For a revision, compare additions, removals, and modifications, then choose an effective date. Revisions regenerate occurrences from that date and keep earlier occurrences and version records. Open version history to review and restore a prior version for future dates. Settings also provides semester switching, archiving, and restoration. The active semester supplies Home, Timetable, and Calendar from the same occurrence records. A confirmed no-lecture holiday can suppress a scheduled meeting. An explicit occurrence override can keep a lecture or replacement on that date.
+
+### Supported PDF files
+
+UniMate uses an in-project Kotlin reader and the platform ZIP inflater. It imports classic selectable-text PDFs with positioned text, horizontal or vertical ruled tables, and solid color legends when the legend matches a cell. It uses PDF paths to infer merged cells and weekday subcolumns, and maps a separate ruled module table when available. PDF inputs are processed locally and are limited to 8 MiB, 24 pages, and bounded decompressed content. Complex layouts, encrypted documents, object streams, and image-only documents may require manual entry. The reader does not render PDF pages or perform OCR.
+
+PDFBox-Android is Apache-2.0 licensed and supports the project's Android versions. Its Android port is based on PDFBox 2.0.27. The Android platform PDF text APIs require a newer Android version than UniMate's minimum. The narrower in-project reader was selected for the observed vector timetable layout and avoids bundling a PDF renderer or a new runtime dependency. See [PDFBox-Android](https://github.com/TomRoush/PdfBox-Android) and the [Android PDF renderer reference](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer).
+
+The private acceptance PDF stays outside the repository and APK. A local JVM acceptance run matched all 19 source sessions by day, module code, time range, and group. It matched 11 module records, 7 online sessions, and 4 alternating rules. The Wednesday subcolumns and Thursday shared lab cell remain distinct in the draft. Recurrence anchors and unlabeled scheduling fields require review.
+
+Phase 04 covers notification delivery and version reconciliation for reminders. Phase 05 covers attendance persistence and lecture confirmation.
 
 ## Measure the release APK
 

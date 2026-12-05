@@ -15,6 +15,7 @@ class UniMateApplication : Application() {
             .build()
     }
 
+    val scheduleRepository by lazy { com.unimate.app.data.repository.ScheduleRepository(database,calendarRepository) }
     val semesterRepository by lazy { SemesterRepository(database.semesterDao()) }
     val settingsRepository by lazy { SettingsRepository(this) }
     val calendarRepository by lazy { CalendarRepository(database) }

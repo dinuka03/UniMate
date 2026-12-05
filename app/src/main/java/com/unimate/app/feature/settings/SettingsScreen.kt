@@ -90,7 +90,9 @@ fun SettingsScreen(
         }
         NotificationSettingsGroup(onPlanned)
         SettingsGroup(stringResource(R.string.settings_academic)) {
-            PlannedRows(listOf(PlannedFeature.ACTIVE_SEMESTER, PlannedFeature.GROUP, PlannedFeature.TARGET), R.drawable.ic_calendar, onPlanned)
+            SettingsRow(stringResource(R.string.settings_active_semester), icon = R.drawable.ic_calendar, onClick = onSemesters)
+            SettingsRow(stringResource(R.string.student_group), icon = R.drawable.ic_calendar, onClick = onTimetables)
+            PlannedRows(listOf(PlannedFeature.TARGET), R.drawable.ic_calendar, onPlanned)
             SettingsRow(stringResource(R.string.semester_manage), icon = R.drawable.ic_calendar, onClick = onSemesters)
             SettingsRow(stringResource(R.string.timetable_manage), icon = R.drawable.ic_settings, onClick = onTimetables)
         }
