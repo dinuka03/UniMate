@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">UniMate</string>
+    <string name="app_tagline">Your Smart University Companion</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_settings">Settings</string>
+    <string name="home_empty_title">No timetable yet</string>
+    <string name="home_empty_body">Your schedule will appear here once you add a semester timetable.</string>
+    <string name="home_unavailable">Couldn’t read your saved semesters.</string>
+    <string name="home_semesters">Your semesters</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="theme_system">Use device setting</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_save_failed">Couldn’t save your appearance setting. Try again.</string>
+</resources>
