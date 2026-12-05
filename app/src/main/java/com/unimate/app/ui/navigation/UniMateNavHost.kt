@@ -33,6 +33,11 @@ import com.unimate.app.data.repository.AppPreferences
 import com.unimate.app.domain.ThemeMode
 import com.unimate.app.feature.attendance.AttendanceRecordDetailsScreen
 import com.unimate.app.feature.attendance.RecordsScreen
+import com.unimate.app.feature.attendance.AttendanceState
+import com.unimate.app.feature.attendance.AttendanceViewModel
+import com.unimate.app.domain.AttendanceStatus
+import com.unimate.app.domain.attendance.totals
+import com.unimate.app.ui.components.SecondaryButton
 import com.unimate.app.feature.calendar.AdvancedCalendarScreen
 import com.unimate.app.feature.calendar.CalendarEventDetailsScreen
 import com.unimate.app.feature.calendar.CalendarEventEditor
@@ -91,17 +96,23 @@ fun UniMateNavHost(
     reminders: ReminderUi? = null,
     reminderLink: ReminderLink? = null,
     onReminderLinkOpened: () -> Unit = {},
+    attendance: AttendanceViewModel? = null,
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
     val currentHome by rememberUpdatedState(home)
     val currentPreferences by rememberUpdatedState(preferences)
     val currentSaveFailed by rememberUpdatedState(saveFailed)
     val currentReminders by rememberUpdatedState(reminders)
+    val attendanceState = attendance?.state?.collectAsStateWithLifecycle()?.value ?: AttendanceState.Ready(emptyList())
+    val currentAttendance by rememberUpdatedState(attendanceState)
+    val attendanceClock = attendance?.clock?.collectAsStateWithLifecycle()?.value ?: 0L
+    val currentClock by rememberUpdatedState(attendanceClock)
     val nav = rememberNavController()
     var reminderOccurrence by rememberSaveable { mutableStateOf<String?>(null) }
     var reminderNavigation by rememberSaveable { mutableStateOf<Long?>(null) }
     var todayRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     var lectureId by rememberSaveable { mutableStateOf<String?>(null) }
+    var recordId by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var calendarTab by rememberSaveable { mutableStateOf(CalendarTab.CALENDAR) }
     val entry by nav.currentBackStackEntryAsState()
@@ -128,6 +139,7 @@ fun UniMateNavHost(
     val lecture: (LectureStep) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val openImport = { schedule.fresh(); open(Destination.IMPORT) }
     val openDetails: (String) -> Unit = { lectureId=it; open(Destination.LECTURE_DETAILS) }
+    val openRecord: (String) -> Unit = { recordId=it; open(Destination.RECORD_DETAILS) }
     val addCalendarEvent: () -> Unit = {
         val holiday = calendarTab == CalendarTab.HOLIDAYS
         nav.navigate("calendar/add/$calendarDay/$holiday") { launchSingleTop = true }
@@ -210,15 +222,19 @@ fun UniMateNavHost(
                         now = LocalDateTime.now(zone)
                     }
                 }
+                val day = now.toLocalDate()
+                val attendanceRows = (currentAttendance as? AttendanceState.Ready)?.records
+                    ?.filter { it.slot.semesterId == active?.id }
+                val decisions = attendanceRows?.associate { it.id to it.decision(currentClock) }
+                val counts = attendanceRows?.let { totals(it.filter { row -> row.day == day }.map { row -> row.decision(currentClock) }) }
+                val live = rows.filterNot { it.cancelled ||
+                    decisions?.get(it.row.occurrenceId)?.status in setOf(AttendanceStatus.CANCELLED, AttendanceStatus.HOLIDAY) }
+                val next = live.firstOrNull { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) >= now }
                 val dashboard = active?.let { sem ->
-                    val live=rows.filterNot { it.cancelled }
-                    DashboardSchedule(sem.name, live.filter { it.day==now.toLocalDate() }.map { it.display() },
-                        live.firstOrNull { LocalDateTime.of(it.day,java.time.LocalTime.parse(it.start))>=now }?.display(),
-                        null,null,null)
+                    DashboardSchedule(sem.name, live.filter { it.day == day }.map { it.display() }, next?.display(),
+                        counts?.attended, counts?.absent, counts?.pending, counts?.planningAttend, counts?.planningSkip, counts?.cancelled)
                 }
-                val nextTime = rows.firstOrNull {
-                    !it.cancelled && LocalDateTime.of(it.day,java.time.LocalTime.parse(it.start)) >= now
-                }?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
+                val nextTime = next?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
                 HomeScreen(currentHome,openImport,now,dashboard) {
                     currentReminders?.let { ui ->
                         HomeReminders(ui, nextTime?.let { java.time.Duration.between(now,it).toMinutes() }) { id ->
@@ -240,16 +256,28 @@ fun UniMateNavHost(
             screen(Destination.CALENDAR) {
                 val rows by schedule.lectures.collectAsStateWithLifecycle()
                 val lectureEvents=remember(rows) { rows.map { it.calendarEntry() } }
+                val records = (currentAttendance as? AttendanceState.Ready)?.records.orEmpty()
+                val statuses = remember(records, currentClock) {
+                    records.mapNotNull { row -> row.decision(currentClock).status?.let { "schedule/${row.id}" to it } }.toMap()
+                }
                 AdvancedCalendarScreen(
                     calendar,
                     selectedDay = LocalDate.ofEpochDay(calendarDay),
                     lectures=lectureEvents,
+                    attendance=statuses,
+                    rescheduled=remember(records) {
+                        records.filter { it.disposition == com.unimate.app.domain.attendance.Disposition.Rescheduled }
+                            .mapTo(hashSetOf()) { "schedule/${it.id}" }
+                    },
                     onSelectDay = { calendarDay = it.toEpochDay() },
                     tab = calendarTab,
                     onTab = { calendarTab = it },
                     onAdd = addCalendarEvent,
                     onOpen = { occurrence ->
-                        if(occurrence.event.id.startsWith("schedule/")) openDetails(occurrence.event.id.removePrefix("schedule/"))
+                        if(occurrence.event.id.startsWith("schedule/")) {
+                            val id = occurrence.event.id.removePrefix("schedule/")
+                            if (attendance == null) openDetails(id) else openRecord(id)
+                        }
                         else nav.navigate("calendar/event/${Uri.encode(occurrence.event.id)}/${occurrence.date.toEpochDay()}") {
                             launchSingleTop = true
                         }
@@ -307,6 +335,7 @@ fun UniMateNavHost(
             screen(Destination.EDIT_TIMETABLE) { SemesterManagementScreen(schedule,openImport) { open(Destination.IMPORT_PREVIEW) } }
             screen(Destination.LECTURE_DETAILS) {
                 ScheduledDetails(schedule, lectureId, close = { nav.popBackStack() }) { id ->
+                    if (attendance != null) SecondaryButton("Attendance details", { openRecord(id) })
                     val ui = currentReminders
                     if (ui != null) com.unimate.app.feature.reminder.ChangeIntentionButton(ui, id) {
                         reminderOccurrence = id
@@ -315,9 +344,14 @@ fun UniMateNavHost(
                     }
                 }
             }
-            screen(Destination.RECORDS) { RecordsScreen(onDetails = { open(Destination.RECORD_DETAILS) }) }
-            screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen() }
-            screen(Destination.REPORTS) { ReportsScreen({ open(Destination.CALCULATOR) }) }
+            screen(Destination.RECORDS) { RecordsScreen(openRecord, currentAttendance, currentClock) }
+            screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen(attendance, recordId) }
+            screen(Destination.REPORTS) {
+                val counts = (currentAttendance as? AttendanceState.Ready)?.let { state ->
+                    totals(state.records.map { it.decision(currentClock) })
+                }
+                ReportsScreen({ open(Destination.CALCULATOR) }, totals = counts)
+            }
             screen(Destination.CALCULATOR) { AttendanceCalculatorScreen() }
             screen(Destination.MORE) {
                 MoreScreen({ open(Destination.SETTINGS) }, { open(Destination.WORKFLOW) }, { open(Destination.ABOUT) }, planned)

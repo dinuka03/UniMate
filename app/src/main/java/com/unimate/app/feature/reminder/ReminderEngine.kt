@@ -6,6 +6,9 @@ import com.unimate.app.data.local.ReminderDelivery
 import com.unimate.app.data.local.SemesterEntity
 import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.CalendarRepository
+import com.unimate.app.data.repository.AttendanceRepository
+import com.unimate.app.data.repository.attendanceSlot
+import com.unimate.app.domain.attendance.DecisionSource
 import com.unimate.app.data.repository.LectureOccurrence
 import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.data.repository.ScheduleRepository
@@ -14,7 +17,6 @@ import com.unimate.app.domain.reminder.*
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -51,6 +53,7 @@ class ReminderEngine internal constructor(
     settings: Flow<NoticeSettings> = preferences.settings,
 ) {
     private val dao = database.reminderDao()
+    private val attendance = AttendanceRepository(database, schedule)
     private val lock = Mutex()
     private val overviewState = MutableStateFlow(ReminderOverview())
     val overview = overviewState.asStateFlow()
@@ -61,7 +64,7 @@ class ReminderEngine internal constructor(
     }
     private val snapshots = combine(agenda, calendar.observeSaved(), settings, ::Snapshot)
 
-    suspend fun observe() = snapshots.collect { snapshot ->
+    suspend fun observe() = combine(snapshots, dao.observeResponses()) { snapshot, _ -> snapshot }.collect { snapshot ->
         lock.withLock { reconcile(snapshot, deliver = false) }
     }
 
@@ -77,7 +80,10 @@ class ReminderEngine internal constructor(
         val question = candidate.question ?: return@withLock false
         val old = dao.delivery(key)
         if (stamp != null && (old?.lastAttempt != stamp || old.status == "Snoozed")) return@withLock false
-        val response = answersFor(lecture, dao.response(lecture.id))
+        val saved = dao.response(lecture.id)
+        val response = answersFor(lecture, saved)
+        val occurrence = snapshot.agenda.lectures.firstOrNull { it.row.occurrenceId == lecture.id } ?: return@withLock false
+        val slot = occurrence.attendanceSlot(zone(snapshot.agenda.semester))
         val revised = when (reply) {
             Reply.Snooze -> response
             Reply.ChangeIntention -> {
@@ -86,8 +92,9 @@ class ReminderEngine internal constructor(
             }
             else -> response.answer(question, reply, reason, note.trim().take(1000)) ?: return@withLock false
         }
-        database.withTransaction {
-            dao.saveResponse(LectureResponse(lecture.id, lecture.timing, revised, now))
+        val written = database.withTransaction {
+            if (reply != Reply.Snooze && !attendance.save(lecture.id, slot, saved, revised,
+                    if (stamp == null) DecisionSource.InApp else DecisionSource.Notification, now)) return@withTransaction false
             val row = old ?: candidate.delivery(now)
             if (reply == Reply.Snooze) {
                 val minutes = (snoozeMinutes ?: snapshot.settings.snoozeMinutes).coerceIn(1, 1440)
@@ -95,7 +102,9 @@ class ReminderEngine internal constructor(
             } else {
                 dao.save(row.copy(status = "Completed", snoozedUntil = null, updated = now))
             }
+            true
         }
+        if (!written) return@withLock false
         platform.dismiss(key)
         reconcile(snapshot, deliver = reply != Reply.Snooze)
         true
@@ -107,10 +116,14 @@ class ReminderEngine internal constructor(
         val slot = slots(snapshot.agenda, zone(snapshot.agenda.semester)).firstOrNull {
             it.id == id && !it.cancelled && now < it.ends
         } ?: return@withLock false
-        val current = answersFor(slot, dao.response(id))
+        val saved = dao.response(id)
+        val current = answersFor(slot, saved)
         if (current.availability != "on" || current.actual.isNotEmpty()) return@withLock false
-        dao.saveResponse(LectureResponse(id, slot.timing,
-            current.copy(intention = "", intentionReason = "", intentionNote = ""), now))
+        val context = snapshot.agenda.lectures.single { it.row.occurrenceId == id }
+            .attendanceSlot(zone(snapshot.agenda.semester))
+        val revised = current.copy(intention = "", intentionReason = "", intentionNote = "")
+        if (revised != current && !attendance.save(id, context, saved, revised, DecisionSource.InApp, now))
+            return@withLock false
         val key = "lecture/${slot.id}/${slot.timing}/${Question.Intention.name}"
         dao.delivery(key)?.let { dao.save(it.copy(attempts = 0, lastAttempt = null, snoozedUntil = null, status = "Pending", updated = now)) }
         reconcile(snapshot, deliver = false)
@@ -182,6 +195,8 @@ class ReminderEngine internal constructor(
         val active = eligible.filterNot { answersFor(it, responses[it.id]).availability == "cancelled" }
         val cancelledIds = eligible.map { it.id }.toSet() - active.map { it.id }.toSet()
         val lecturePlan = active.mapNotNull { slot ->
+            val recorded = responses[slot.id]?.answers
+            if (recorded?.availability == "on" && recorded.actual in setOf("yes", "no")) return@mapNotNull null
             lectureCandidate(slot, answersFor(slot, responses[slot.id]), zone, now, snapshot.settings) { key ->
                 val row = deliveries[key]
                 Cadence(row?.attempts ?: 0, row?.lastAttempt, row?.snoozedUntil)
@@ -201,11 +216,9 @@ class ReminderEngine internal constructor(
 
     private fun slots(agenda: Agenda, zone: ZoneId) = agenda.lectures.map { occurrence ->
         val rule = occurrence.rule
-        val start = occurrence.day.atTime(LocalTime.parse(occurrence.start)).atZone(zone).toInstant().toEpochMilli()
-        val endTime = LocalTime.parse(occurrence.end)
-        val resolvedEnd = occurrence.day.atTime(endTime).atZone(zone).toInstant().toEpochMilli()
-        val end = if (resolvedEnd > start) resolvedEnd else start +
-            java.time.Duration.between(LocalTime.parse(occurrence.start), endTime).toMillis()
+        val timing = occurrence.attendanceSlot(zone).timing
+        val start = timing.substringBefore('/').toLong()
+        val end = timing.substringAfter('/').toLong()
         LectureSlot(occurrence.row.occurrenceId, occurrence.day, start, end,
             listOf(rule.code, rule.title).filter(String::isNotBlank).joinToString(" · "),
             listOf("${occurrence.start}–${occurrence.end}", rule.kind.name.takeUnless { it == "Unknown" }.orEmpty(),

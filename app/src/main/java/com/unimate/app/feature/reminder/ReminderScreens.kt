@@ -241,6 +241,7 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
                         SupportingText(item.question?.prompt ?: item.body.lineSequence().first())
                         item.at?.let { DetailRow("Next reminder", displayReminderTime(it)) }
                         if (item.cadence.attempts > 0) DetailRow("Delivery attempts", item.cadence.attempts.toString())
+                        item.cadence.last?.let { DetailRow("Last reminder attempt", displayReminderTime(it)) }
                         if (item.cadence.snooze != null) DetailRow("Status", "Snoozed")
                         item.lecture?.let { SecondaryButton("Open confirmation", {selected=it.id}) }
                     }

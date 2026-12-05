@@ -36,6 +36,9 @@ data class DashboardSchedule(
     val attending: Int?,
     val notAttending: Int?,
     val pending: Int?,
+    val planningAttend: Int? = null,
+    val planningSkip: Int? = null,
+    val cancelled: Int? = null,
 )
 
 @Composable
@@ -85,12 +88,17 @@ fun HomeScreen(
         StatisticsGrid(
             listOf(
                 Stat(R.drawable.ic_calendar, stringResource(R.string.home_today), schedule?.today?.size?.toString()),
-                Stat(R.drawable.ic_check, stringResource(R.string.stat_attending), schedule?.attending?.toString(), AttendanceStatus.ATTENDED),
-                Stat(R.drawable.ic_close, stringResource(R.string.stat_not_attending), schedule?.notAttending?.toString(), AttendanceStatus.ABSENT),
+                Stat(R.drawable.ic_check, stringResource(R.string.stat_attended), schedule?.attending?.toString(), AttendanceStatus.ATTENDED),
+                Stat(R.drawable.ic_close, stringResource(R.string.stat_absent), schedule?.notAttending?.toString(), AttendanceStatus.ABSENT),
                 Stat(R.drawable.ic_clock, stringResource(R.string.stat_pending), schedule?.pending?.toString(), AttendanceStatus.PENDING),
             ),
         )
 
+        if (schedule?.planningAttend != null) Panel {
+            com.unimate.app.ui.components.DetailRow("Planning to attend", schedule.planningAttend.toString())
+            com.unimate.app.ui.components.DetailRow("Planning to miss", schedule.planningSkip.toString())
+            com.unimate.app.ui.components.DetailRow("Cancelled or closed", schedule.cancelled.toString())
+        }
         reminders()
         SectionHeader(stringResource(R.string.home_next_lecture))
         val next = schedule?.next

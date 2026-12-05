@@ -24,6 +24,7 @@ class UniMateApplication : Application() {
     }
 
     val scheduleRepository by lazy { com.unimate.app.data.repository.ScheduleRepository(database,calendarRepository) }
+    val attendanceRepository by lazy { com.unimate.app.data.repository.AttendanceRepository(database, scheduleRepository) }
     val semesterRepository by lazy { SemesterRepository(database.semesterDao()) }
     val settingsRepository by lazy { SettingsRepository(this) }
     val calendarRepository by lazy { CalendarRepository(database) }
@@ -36,6 +37,14 @@ class UniMateApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         androidReminders.makeChannels()
+        reminderScope.launch {
+            try {
+                attendanceRepository.reconcileLegacy()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                android.util.Log.w("UniMateAttendance", "Could not reconcile legacy responses", error)
+            }
+        }
         reminderScope.launch {
             try {
                 reminderEngine.observe()

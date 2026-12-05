@@ -26,8 +26,6 @@
     <string name="home_no_next_lecture">Upcoming lectures will appear here.</string>
     <string name="home_today_lectures">Today’s lectures</string>
     <string name="home_today">Today</string>
-    <string name="stat_attending">Attending</string>
-    <string name="stat_not_attending">Not attending</string>
     <string name="stat_pending">Pending</string>
     <string name="stat_attended">Attended</string>
     <string name="stat_absent">Absent</string>

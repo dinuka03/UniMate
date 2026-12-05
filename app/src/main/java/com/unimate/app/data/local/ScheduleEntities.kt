@@ -30,7 +30,7 @@ data class OverrideEntity(@PrimaryKey val occurrenceId: String,val semesterId: L
     val newStart: String,val newEnd: String,val delivery: String,val cancelled: Boolean,val note: String)
 
 data class ScheduledRow(val occurrenceId: String,val semesterId: Long,val originalDay: String,@Embedded val rule: SessionRule,
-    val changedDay: String?,val newStart: String?,val newEnd: String?,val delivery: String?,val cancelled: Boolean?,val note: String?)
+    val changedDay: String?,val newStart: String?,val newEnd: String?,val delivery: String?,val cancelled: Boolean?,val note: String?,val moduleId: Long = 0)
 
 @Dao
 interface ScheduleDao {
@@ -47,14 +47,17 @@ interface ScheduleDao {
     @Insert suspend fun rules(rows: List<RuleEntity>)
     @Query("SELECT * FROM session_rules WHERE versionId=:id ORDER BY weekday,start,code") suspend fun rules(id: Long): List<RuleEntity>
     @Query("DELETE FROM lecture_occurrences WHERE originalDay >= :from AND versionId IN (SELECT id FROM timetable_versions WHERE semesterId=:id) " +
-        "AND occurrenceId NOT IN (SELECT occurrenceId FROM schedule_overrides WHERE semesterId=:id AND day < :from)")
-    suspend fun clearFuture(id: Long,from: String)
+        "AND occurrenceId NOT IN (SELECT occurrenceId FROM schedule_overrides WHERE semesterId=:id AND day < :from) " +
+        "AND occurrenceId NOT IN (SELECT occurrenceId FROM lecture_responses WHERE availability='on' AND actual IN ('yes','no')) " +
+        "AND COALESCE((SELECT day || 'T' || newStart FROM schedule_overrides x WHERE x.occurrenceId=lecture_occurrences.occurrenceId), " +
+        "originalDay || 'T' || (SELECT start FROM session_rules r WHERE r.versionId=lecture_occurrences.versionId AND r.ruleId=lecture_occurrences.ruleId)) > :cutoff")
+    suspend fun clearFuture(id: Long, from: String, cutoff: String)
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun occurrences(rows: List<OccurrenceEntity>)
     @Upsert suspend fun saveOverride(row: OverrideEntity)
     @RewriteQueriesToDropUnusedColumns
     @Query("SELECT o.occurrenceId,v.semesterId,o.originalDay,r.*,x.day AS changedDay,x.newStart,x.newEnd,x.delivery,x.cancelled,x.note " +
         "FROM lecture_occurrences o JOIN session_rules r ON r.versionId=o.versionId AND r.ruleId=o.ruleId " +
         "JOIN timetable_versions v ON v.id=r.versionId LEFT JOIN schedule_overrides x ON x.occurrenceId=o.occurrenceId " +
-        "WHERE v.semesterId=:id ORDER BY COALESCE(x.day,o.originalDay),COALESCE(x.newStart,r.start),r.code")
-    fun schedule(id: Long): Flow<List<ScheduledRow>>
+        "WHERE (:id IS NULL OR v.semesterId=:id) ORDER BY COALESCE(x.day,o.originalDay),COALESCE(x.newStart,r.start),r.code")
+    fun schedule(id: Long?): Flow<List<ScheduledRow>>
 }

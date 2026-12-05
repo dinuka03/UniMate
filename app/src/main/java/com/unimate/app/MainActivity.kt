@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.unimate.app.domain.ThemeMode
+import com.unimate.app.feature.attendance.AttendanceViewModel
 import com.unimate.app.domain.calendar.HolidayCatalogParser
 import com.unimate.app.feature.calendar.CalendarViewModel
 import com.unimate.app.feature.home.HomeViewModel
@@ -38,6 +39,9 @@ class MainActivity : ComponentActivity() {
 
     private val scheduleViewModel by viewModels<com.unimate.app.feature.timetable.ScheduleViewModel> {
         viewModelFactory { initializer { com.unimate.app.feature.timetable.ScheduleViewModel(app.scheduleRepository) } }
+    }
+    private val attendanceViewModel by viewModels<AttendanceViewModel> {
+        viewModelFactory { initializer { AttendanceViewModel(app.attendanceRepository) } }
     }
     private val homeViewModel by viewModels<HomeViewModel> {
         viewModelFactory { initializer { HomeViewModel(app.semesterRepository) } }
@@ -110,6 +114,7 @@ class MainActivity : ComponentActivity() {
             UniMateTheme(darkTheme) {
                 UniMateNavHost(
                     home = home,
+                    attendance = attendanceViewModel,
                     reminders = ReminderUi(app.reminderEngine, app.androidReminders, permissionRevision),
                     reminderLink = reminderLink,
                     onReminderLinkOpened = { reminderLink = null },

@@ -84,6 +84,8 @@ internal enum class CalendarTab(val label: Int) {
 internal fun AdvancedCalendarScreen(
     model: CalendarViewModel,
     lectures: List<EventOccurrence> = emptyList(),
+    attendance: Map<String, com.unimate.app.domain.AttendanceStatus> = emptyMap(),
+    rescheduled: Set<String> = emptySet(),
     selectedDay: LocalDate,
     onSelectDay: (LocalDate) -> Unit,
     tab: CalendarTab,
@@ -164,7 +166,7 @@ internal fun AdvancedCalendarScreen(
                         }
                     }
                     items(day, key = { "day:${it.event.id}:${it.date}" }) {
-                        EventCard(it, { onOpen(it) }, showDate = it.date != it.endDate)
+                        EventCard(it, { onOpen(it) }, showDate = it.date != it.endDate, attendance = attendance[it.event.id], rescheduled = it.event.id in rescheduled)
                     }
                     item {
                         SectionHeader(stringResource(R.string.cal_upcoming))
@@ -176,7 +178,7 @@ internal fun AdvancedCalendarScreen(
                             if (next.isEmpty()) SupportingText(stringResource(R.string.cal_no_upcoming))
                         }
                     }
-                    items(next, key = { "upcoming:${it.event.id}:${it.date}" }) { EventCard(it, { onOpen(it) }) }
+                    items(next, key = { "upcoming:${it.event.id}:${it.date}" }) { EventCard(it, { onOpen(it) }, attendance = attendance[it.event.id], rescheduled = it.event.id in rescheduled) }
                 }
                 CalendarTab.EVENTS -> {
                     item { CalendarFilter(query, { query = it }, category, { category = it }) }
@@ -195,7 +197,7 @@ internal fun AdvancedCalendarScreen(
                     }
                     items(filtered, key = { it.id }) { event ->
                         val occurrence = EventOccurrence(event, event.details.startDate)
-                        EventCard(occurrence, { onOpen(occurrence) })
+                        EventCard(occurrence, { onOpen(occurrence) }, attendance = attendance[occurrence.event.id], rescheduled = occurrence.event.id in rescheduled)
                     }
                 }
                 CalendarTab.HOLIDAYS -> {
@@ -244,7 +246,7 @@ internal fun AdvancedCalendarScreen(
                             if (holidays.isEmpty()) SupportingText(stringResource(R.string.cal_no_holidays))
                         }
                     }
-                    items(holidays, key = { "${it.event.id}:${it.date}" }) { EventCard(it, { onOpen(it) }) }
+                    items(holidays, key = { "${it.event.id}:${it.date}" }) { EventCard(it, { onOpen(it) }, attendance = attendance[it.event.id], rescheduled = it.event.id in rescheduled) }
                 }
             }
         }

@@ -58,8 +58,10 @@ class TimetableDatabaseTest {
     @Test fun revisionKeepsHistoryAndArchiveKeepsSchedules() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         useDatabase(Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()) { db ->
-            val repository = ScheduleRepository(db, CalendarRepository(db))
             val today = LocalDate.now()
+            val zone = java.time.ZoneId.systemDefault()
+            val clock = java.time.Clock.fixed(today.atTime(8, 0).atZone(zone).toInstant(), zone)
+            val repository = ScheduleRepository(db, CalendarRepository(db), clock)
             val start = today.minusDays(14)
             val end = today.plusDays(21)
             val rule = SessionRule(code = "CS1234", weekday = today.dayOfWeek.value, start = "09:00", end = "10:00")

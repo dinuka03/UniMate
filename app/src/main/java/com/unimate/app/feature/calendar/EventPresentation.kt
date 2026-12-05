@@ -121,9 +121,12 @@ internal fun occurrenceDateLabel(occurrence: EventOccurrence): String {
 }
 
 @Composable
-internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate: Boolean = true) {
+internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate: Boolean = true,
+    attendance: com.unimate.app.domain.AttendanceStatus? = null,
+    rescheduled: Boolean = false,
+) {
     val item = occurrence.event.details
-    val color = occurrence.color.display()
+    val color = attendance?.let { com.unimate.app.ui.components.attendanceColor(it) } ?: occurrence.color.display()
     Panel(Modifier.clickable(role = Role.Button, onClick = onOpen)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Box(
@@ -142,7 +145,10 @@ internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate
                 if (showDate) SupportingText(occurrenceDateLabel(occurrence))
                 SupportingText(occurrenceTimeLabel(occurrence))
                 if (item.description.isNotBlank()) SupportingText(item.description)
-                Surface(
+                if (rescheduled && attendance != com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
+                    com.unimate.app.ui.components.AttendanceBadge(com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
+                if (attendance != null) com.unimate.app.ui.components.AttendanceBadge(attendance)
+                else Surface(
                     shape = MaterialTheme.shapes.small,
                     color = color.copy(alpha = .14f),
                     contentColor = color,

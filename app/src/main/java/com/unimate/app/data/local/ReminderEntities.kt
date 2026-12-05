@@ -35,6 +35,9 @@ data class ReminderDelivery(
 @Dao
 interface ReminderDao {
     @Query("SELECT * FROM lecture_responses") suspend fun responses(): List<LectureResponse>
+    @Query("SELECT * FROM lecture_responses") fun observeResponses(): Flow<List<LectureResponse>>
+    @Query("SELECT * FROM lecture_responses r WHERE NOT EXISTS (SELECT 1 FROM attendance_history h WHERE h.occurrenceId=r.occurrenceId)")
+    suspend fun unauditedResponses(): List<LectureResponse>
     @Query("SELECT * FROM lecture_responses WHERE occurrenceId=:id") suspend fun response(id: String): LectureResponse?
     @Upsert suspend fun saveResponse(row: LectureResponse)
     @Query("SELECT * FROM reminder_deliveries WHERE updated >= :since OR occurrenceId IS NOT NULL")

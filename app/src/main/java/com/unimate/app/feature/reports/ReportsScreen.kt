@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.unimate.app.R
 import com.unimate.app.domain.AttendanceStatus
+import com.unimate.app.feature.attendance.displayPercentage
 import com.unimate.app.ui.components.DetailRow
 import com.unimate.app.ui.components.InfoStrip
 import com.unimate.app.ui.components.Panel
@@ -40,17 +41,19 @@ data class AttendanceReport(
 )
 
 @Composable
-fun ReportsScreen(onCalculator: () -> Unit, report: AttendanceReport? = null) {
+fun ReportsScreen(onCalculator: () -> Unit, report: AttendanceReport? = null,
+    totals: com.unimate.app.domain.attendance.Totals? = null,
+) {
     var view by rememberSaveable { mutableStateOf(ReportView.OVERVIEW) }
     ScreenContent {
         SelectionPills(ReportView.entries, view, { view = it }) { stringResource(it.label) }
         StatisticsGrid(
             listOf(
-                Stat(R.drawable.ic_reports, stringResource(R.string.stat_overall), report?.let { stringResource(R.string.reports_percent_value, it.percentage) }),
-                Stat(R.drawable.ic_check, stringResource(R.string.stat_attended), report?.attended?.toString(), AttendanceStatus.ATTENDED),
-                Stat(R.drawable.ic_close, stringResource(R.string.stat_absent), report?.absent?.toString(), AttendanceStatus.ABSENT),
-                Stat(R.drawable.ic_calendar, stringResource(R.string.stat_cancelled), report?.cancelled?.toString(), AttendanceStatus.CANCELLED),
-                Stat(R.drawable.ic_clock, stringResource(R.string.stat_pending), report?.pending?.toString(), AttendanceStatus.PENDING),
+                Stat(R.drawable.ic_reports, if (totals != null) "Confirmed attendance" else stringResource(R.string.stat_overall), totals?.displayPercentage() ?: report?.let { stringResource(R.string.reports_percent_value, it.percentage) }),
+                Stat(R.drawable.ic_check, stringResource(R.string.stat_attended), (totals?.attended ?: report?.attended)?.toString(), AttendanceStatus.ATTENDED),
+                Stat(R.drawable.ic_close, stringResource(R.string.stat_absent), (totals?.absent ?: report?.absent)?.toString(), AttendanceStatus.ABSENT),
+                Stat(R.drawable.ic_calendar, stringResource(R.string.stat_cancelled), (totals?.cancelled ?: report?.cancelled)?.toString(), AttendanceStatus.CANCELLED),
+                Stat(R.drawable.ic_clock, stringResource(R.string.stat_pending), (totals?.pending ?: report?.pending)?.toString(), AttendanceStatus.PENDING),
             ),
         )
         when (view) {

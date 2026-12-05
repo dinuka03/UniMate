@@ -100,7 +100,21 @@ Boot after unlock, app updates, time and time-zone changes, exact access grants,
 
 Each lecture starts with an availability question. Confirming that it is on opens the intention question. After its end, the app asks about actual attendance or first asks whether the lecture took place. A cancellation and a student absence have different reason lists and optional notes. For a postponement, open timetable details to enter a confirmed replacement date or time. Ignoring or dismissing a notification leaves the question pending. The default automatic repeat is every 30 minutes until confirmed, with limits at three attempts, five attempts, or the end of the lecture day. Limits apply per question. A manual snooze uses the selected duration and defers again if it lands during quiet hours. The default quiet period is 22:00 to 06:00.
 
-Room schema **4** adds response and reminder-delivery tables with a non-destructive v3 to v4 migration. A response is validated against the active occurrence ID, scheduled times, and current question. Delivery attempts record submission to Android. Phase 05 will consume the distinct actual-response and cancellation fields when building final attendance records and analytics.
+Room schema **4** adds response and reminder-delivery tables with a non-destructive v3 to v4 migration. A response is validated against the active occurrence ID, scheduled times, and current question. Delivery attempts record submission to Android. Phase 05 uses the distinct actual-response and cancellation fields as the authoritative attendance answers. Phase 06 will use those answers for advanced analytics.
+
+## Attendance and Records
+
+Open Records to browse by subject, day, week, month, or semester. Filters cover a date range, semester, module, status, session type, delivery mode, and search text. Archived semesters remain available. Upcoming sessions appear separately from historical attendance. Home shows today’s intentions, actual results, and unresolved confirmations. The Calendar agenda shows labeled attendance and rescheduling badges and opens the corresponding record.
+
+Availability, intention, actual attendance, and schedule disposition are independent. Confirm that a lecture happened before recording actual attendance. The actual question opens at the end of the meeting. An ignored notification or an intention alone leaves actual attendance pending. The cancellation reason and note are separate from intended and actual absence reasons and notes.
+
+Confirmed attendance is attended sessions divided by attended plus absent sessions. Each confirmed session counts equally. Pending, future, cancelled, closed, and superseded meetings are excluded. A rescheduled meeting retains one occurrence identity and counts once. A zero denominator displays Unavailable. These figures reflect personal confirmations and have no official university standing.
+
+Use a record’s editor to change an intention, correct a final result, update a reason or note, confirm a cancellation, or reopen confirmation. Changes that affect past totals require confirmation in Records. Reopening lets the active semester’s reminder queue resume. Schedule revisions keep started sessions and finalized occurrence IDs. Records retain actual answers if a holiday is added later.
+
+Room schema 5 adds an indexed attendance history. The existing lecture-response row remains authoritative. Each new answer or correction writes its schedule snapshot, source, and timestamp in the same transaction. On startup, existing Phase 04 responses are entered in the history as legacy responses. Some detached legacy responses have no remaining module or room metadata. The original answers and available timing are retained. The upgrade preserves prior Room tables and DataStore preferences.
+
+Phase 06 will add advanced reports, trends, charts, target calculations, and low-attendance warnings.
 
 ### Manual Android verification
 
@@ -108,6 +122,7 @@ Room schema **4** adds response and reminder-delivery tables with a non-destruct
 2. Add a near-future test lecture and a Calendar event with an offset. Background the app, then verify the lecture and event notices. Use adjacent and overlapping lectures to check grouping.
 3. Ignore a lecture notice to verify a repeat. Try both availability answers, reasons, manual snooze, and the post-lecture transition. Set a short quiet period around the next due reminder to check deferral.
 4. Change the timetable time, switch semesters, or cancel the lecture. Verify that the old action no longer applies. Reboot, unlock, and verify that pending state and alarm scheduling recover.
+5. After a lecture, submit an actual result from a notification and verify it in Records. Correct it, inspect the before and after answers in history, and check the Home and Calendar badges. Archive the semester and confirm the record remains available.
 
 ## Measure the release APK
 
