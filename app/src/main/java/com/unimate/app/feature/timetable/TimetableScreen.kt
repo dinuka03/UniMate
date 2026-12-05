@@ -82,7 +82,7 @@ fun TimetableScreen(
             lectures.forEach { LectureCard(it) }
         }
         Panel {
-            SettingsRow(stringResource(R.string.calendar_title), icon = R.drawable.ic_calendar, onClick = onCalendar)
+            SettingsRow(stringResource(R.string.cal_open_calendar), icon = R.drawable.ic_month_grid, onClick = onCalendar)
             SettingsRow(stringResource(R.string.timetable_manage), icon = R.drawable.ic_settings, onClick = onManage)
         }
     }

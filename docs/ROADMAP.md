@@ -6,6 +6,7 @@ UniMate is an offline-first Android companion for students who want to organize 
 | --- | --- | --- |
 | 01. Project foundation | Native Android build, Compose and Material 3, UniMate branding, Home empty state, Navigation Compose, persistent theme preference, Room schema, unit tests, and documentation. | Verify the build, tests, lint, APK size, and startup when a device is available. |
 | 02. Complete UI design and branding | Add onboarding, five tabs, a Compose design system, launcher variants and splash, academic and reporting layouts, and lecture confirmation previews. | Students can navigate the empty app, choose a file and review import metadata, and persist onboarding and appearance choices. |
+| 02.1. Advanced Calendar and holidays | Use the approved V2 Calendar and six-tab layout. Add monthly views, agendas, search and filters, local events and recurrence, Sri Lankan holiday catalogs, and local catalog import. | Users can save and reopen calendar events, manage series, import annual holiday files, and annotate the effect of holidays on lectures. |
 | 03. Timetable import, review, and semesters | Add semester creation and archiving, subjects, lectures, rooms, lecturers, groups, alternating-week rules, and timetable versions. Extract from PDFs and optionally images, and let students review and correct candidate entries. | A confirmed import activates the selected semester's timetable. Previous semesters and versions remain available. |
 | 04. Schedules, calendars, and reminders | Connect Home, timetable, calendar, and next lecture countdown to imported data. Schedule morning summaries and pre-lecture notifications with snooze, repeat limits, and quiet hours. | Timetable updates reconcile pending reminders. Reminders respect device settings and permissions. |
 | 05. Attendance workflow | Persist lecture availability and cancellation, attendance intention, actual attendance, absence reasons, and pending records. Add 30-minute and one-hour repeat options. | Cancellation and holiday remain separate from absence. A pending record stays pending until resolved. |
@@ -40,3 +41,10 @@ UniMate is an offline-first Android companion for students who want to organize 
 - Launcher resources use the supplied graduation cap as vector artwork. AndroidX SplashScreen applies the startup theme, and Android 12 data extraction rules exclude cloud and device-transfer copies while local backup is planned.
 
 The [approved UI image](../references/UniMate_UI_Reference.png) guides the layout, palette, and iconography.
+
+## Phase 02.1 Calendar architecture
+
+- The [approved V2 reference](../references/UniMate_UI_Reference_V2.png) guides the Calendar screens and six-tab navigation. Existing screens follow the first reference. The original images live outside Android resources.
+- Room schema 2 adds indexed event and holiday catalog tables through migration 1 → 2. Stable event IDs cover user events and catalog rows. Catalog revisions apply in one transaction. A semester association is nullable and cleared by a future semester deletion.
+- Calendar queries event windows through the repository. Recurrence projects occurrences from stored series. The repository retains source URLs and verification dates for local holiday imports and the bundled 2026 and 2027 government catalogs. The [README](../README.md#calendar-and-holidays) describes all event categories, source documents, and the offline update format.
+- Phase 03 can consume event windows and explicit holiday or exception metadata while scheduling timetable occurrences. Phase 04 can use saved reminder offsets. Phase 05 can map real lecture outcomes to attendance without treating holiday or cancellation metadata as absence or rewriting prior records.

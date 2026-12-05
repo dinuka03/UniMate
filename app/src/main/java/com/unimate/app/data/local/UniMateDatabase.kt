@@ -20,7 +20,12 @@ interface SemesterDao {
     fun observeSemesters(): Flow<List<SemesterEntity>>
 }
 
-@Database(entities = [SemesterEntity::class], version = 1, exportSchema = true)
+@Database(
+    entities = [SemesterEntity::class, HolidayCatalogEntity::class, CalendarEventEntity::class],
+    version = 2,
+    exportSchema = true,
+)
 abstract class UniMateDatabase : RoomDatabase() {
     abstract fun semesterDao(): SemesterDao
+    abstract fun calendarDao(): CalendarDao
 }

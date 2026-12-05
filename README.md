@@ -2,7 +2,7 @@
 
 Your Smart University Companion
 
-UniMate is a native, offline-first Android app for university timetables, lecture reminders, and attendance. Phase 02 adds first-launch onboarding, five main tabs, a timetable file picker and review form, calendar navigation, and lecture confirmation previews. Onboarding and appearance preferences are saved locally. The timetable, records, and reports start empty.
+UniMate is a native, offline-first Android app for university timetables, lecture reminders, and attendance. Phase 02.1 adds a dedicated Calendar tab, a local event editor, and Sri Lankan holiday catalogs. The app also includes onboarding, local appearance preferences, timetable draft review, and lecture confirmation previews.
 
 ## Set up the project
 
@@ -20,6 +20,7 @@ The app ID and namespace are `com.unimate.app`. The minimum SDK is 26 (Android 8
 .\gradlew.bat testDebugUnitTest
 .\gradlew.bat lintDebug
 .\gradlew.bat assembleRelease
+.\gradlew.bat assembleDebugAndroidTest
 ```
 
 The debug APK is `app/build/outputs/apk/debug/app-debug.apk`. Unit test results are in `app/build/reports/tests/testDebugUnitTest/index.html`, and the lint report is at `app/build/reports/lint-results-debug.html`.
@@ -33,7 +34,7 @@ adb shell am start -W -n com.unimate.app/.MainActivity
 .\gradlew.bat connectedDebugAndroidTest
 ```
 
-The Compose UI tests exercise onboarding navigation, the tab stack, theme selection, and lecture preview branching. Android Studio also provides debug-only Compose previews for compact and large layouts, dark mode, and labeled sample charts.
+The Compose UI tests cover onboarding, the tab stack, compact six-tab navigation, Calendar empty states, theme selection, and lecture preview branching. Database instrumentation tests cover migration, event persistence, and holiday import outcomes. Android Studio also provides debug-only Compose previews for compact and large layouts, dark mode, and labeled sample charts.
 
 ## Phase 02 scope
 
@@ -41,6 +42,39 @@ The Compose UI tests exercise onboarding navigation, the tab stack, theme select
 - Lecture workflow previews exercise availability, intention, actual attendance, reasons, pending, and remind-later choices. Preview choices are temporary. Scheduling and attendance persistence are planned for later phases.
 - The app supports system, light, and dark appearance. Settings identifies the Sinhala language option and scheduled features as planned. Android system backup and device transfer are excluded while the app-managed local backup feature is planned.
 - Original design references live in [references/](references/). The application uses native Compose layouts and dedicated vector branding assets. Sample lecture and attendance values appear in the debug preview source set.
+
+## Calendar and holidays
+
+The Calendar, Events, and Holidays views share one monthly calendar. Pick a month and year from the month header, jump to today, or select a day to see its agenda. The calendar also lists upcoming occurrences for the next 90 days. The Events and Holidays views support search and category filters. Layout and navigation follow the [approved V2 reference](references/UniMate_UI_Reference_V2.png).
+
+Supported categories are Public Holiday, Poya Day, University Holiday, Special Day, Lecture, Online Lecture, Lab, Tutorial, Examination, Quiz, Assignment, Project Deadline, Semester Start, Semester End, Personal Event, and Other. Events can span multiple dates. All-day end dates are inclusive. Timed events store local dates and wall-clock times, and a timed event that ends at midnight does not occupy the next day.
+
+Personal events can repeat daily, weekly, monthly, or yearly, with an inclusive last allowed occurrence start date. Monthly and yearly recurrence uses the original day when available and the final day of a shorter month otherwise. Edits and confirmed deletion apply to the **entire series**. Events, semester associations, statuses, lecture exceptions, and optional reminder offsets are saved in Room. Imported holiday rows are managed by updating their source catalog. Manual events remain independently editable.
+
+### Bundled government dates
+
+- **2026** has 26 entries, including two observances on May 1. The bundled annual schedule applies the amendment that moved the post-Vesak holiday from May 2 to May 31. [Gazette 2438/22](https://documents.gov.lk/api/content-file-proxy?file=%2Fextra-gazette-content%2F2438-22_E_1784567037.pdf) · [Gazette 2485/14 archived government PDF](https://web.archive.org/web/20260504131614if_/https://documents.gov.lk/view/egz/2026/4/2485-14_E.pdf)
+- **2027** has 25 entries from the published annual schedule. [Gazette 2493/05](https://documents.gov.lk/api/content-file-proxy?file=%2Fextra-gazette-content%2F2493-05_E_1784568247.pdf)
+
+The annual schedules were checked on **5 December 2026**. Short-notice closures, campus-specific dates, and later amendments can be added locally. Calendar shows when the displayed year has no holiday catalog. Adding or importing a holiday records calendar information. Users may explicitly specify a no-lecture day or describe an online or replacement lecture exception.
+
+### Import a new year or update a catalog
+
+1. Check the applicable government Gazette or university publication, including subsequent amendments.
+2. Create a UTF-8 tab-separated file. Put the format marker, stable catalog ID, year, source name, HTTPS source URL, and source verification date in the first row.
+3. Add each entry as a stable entry ID, ISO start date, ISO end date, category key, title, and optional description. An empty end-date field means a one-day event. Each file applies to one year. Supported keys are `PUBLIC_HOLIDAY`, `POYA_DAY`, `UNIVERSITY_HOLIDAY`, and `SPECIAL_DAY`.
+4. Choose **Calendar → Holidays → Import holidays**, select the local file, check its source and entry count, and confirm. The app parses the file locally and stores its provenance.
+
+The example uses tabs as field separators.
+
+```text
+unimate-holidays-v1	campus-example	2028	University notice	https://example.org/notice	2027-12-05
+closure-1	2028-02-14	2028-02-15	UNIVERSITY_HOLIDAY	Example campus closure
+```
+
+Use the same catalog ID and year for a revision, and keep entry IDs stable. A confirmed revision replaces that catalog’s entries atomically, including removing entries omitted from the new file. Identical imports are idempotent and older verification dates are rejected. Use `lk-public` to update a bundled annual Sri Lankan catalog. Files with invalid metadata, dates, categories, or duplicate rows are rejected before persistence.
+
+Phase 02.1 uses Room schema **2**. The migration from schema 1 adds event and holiday catalog tables plus indexes and preserves semesters. Timetable scheduling, Android notification delivery, and attendance integration are planned for Phases 03, 04, and 05 respectively. Reminder choices are stored preferences now.
 
 ## Measure the release APK
 

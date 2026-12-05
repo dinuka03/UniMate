@@ -1,28 +1,49 @@
 package com.unimate.app.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.unimate.app.R
+import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.AppPreferences
+import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.domain.ThemeMode
+import com.unimate.app.feature.calendar.CalendarViewModel
 import com.unimate.app.feature.home.HomeUiState
 import com.unimate.app.ui.navigation.UniMateNavHost
+import com.unimate.app.ui.navigation.primaryDestinations
 import com.unimate.app.ui.theme.UniMateTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.After
 
 class UniMateNavigationTest {
     @get:Rule val compose = createComposeRule()
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val database = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()
+
+    @After
+    fun closeDatabase() = database.close()
 
     @Test
     fun getStartedOpensImportAndBackOpensHome() {
@@ -39,8 +60,9 @@ class UniMateNavigationTest {
         showApp()
         node(R.string.nav_timetable).performClick()
         node(R.string.timetable_day).performClick()
-        node(R.string.calendar_title).performScrollTo().performClick()
-        node(R.string.calendar_no_lectures).performScrollTo().assertExists()
+        node(R.string.cal_open_calendar).performScrollTo().performClick()
+        compose.onNodeWithTag("primary:CALENDAR").assertIsSelected()
+        compose.onNodeWithTag("calendar:content").performScrollToNode(hasText(text(R.string.cal_no_day_events)))
         back()
         node(R.string.nav_records).performClick()
         node(R.string.records_by_subject).assertExists()
@@ -50,6 +72,19 @@ class UniMateNavigationTest {
         node(R.string.settings_tools).assertExists()
         node(R.string.nav_timetable).performClick()
         node(R.string.timetable_day).assertIsSelected()
+    }
+
+    @Test
+    fun compactNavigationFitsSixTouchTargetsAndShowsUnavailableHolidayData() {
+        showApp(width = 280.dp)
+        primaryDestinations.forEach { destination ->
+            compose.onNodeWithTag("primary:${destination.name}")
+                .assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
+        compose.onNodeWithTag("primary:CALENDAR").performClick().assertIsSelected()
+        node(R.string.cal_tab_holidays).performClick()
+        val unavailable = context.getString(R.string.cal_year_unavailable, java.time.LocalDate.now().year)
+        compose.onNodeWithTag("calendar:content").performScrollToNode(hasText(unavailable))
     }
 
     @Test
@@ -79,17 +114,21 @@ class UniMateNavigationTest {
         node(R.string.home_today_lectures).assertExists()
     }
 
-    private fun showApp(onboarded: Boolean = true) {
+    private fun showApp(onboarded: Boolean = true, width: Dp? = null) {
+        val model = CalendarViewModel(CalendarRepository(database)) { emptyList() }
         compose.setContent {
             var preferences by remember { mutableStateOf(AppPreferences(onboarded = onboarded)) }
             UniMateTheme(darkTheme = preferences.themeMode == ThemeMode.DARK) {
-                UniMateNavHost(
+                Box(if (width == null) Modifier else Modifier.width(width)) {
+                    UniMateNavHost(
                     home = HomeUiState.Ready(emptyList()),
                     preferences = preferences,
+                    calendar = model,
                     saveFailed = false,
                     onThemeChange = { preferences = preferences.copy(themeMode = it) },
                     onOnboardingComplete = { preferences = preferences.copy(onboarded = true) },
-                )
+                    )
+                }
             }
         }
     }

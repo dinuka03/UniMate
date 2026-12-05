@@ -17,6 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.unimate.app.domain.ThemeMode
+import com.unimate.app.domain.calendar.HolidayCatalogParser
+import com.unimate.app.feature.calendar.CalendarViewModel
 import com.unimate.app.feature.home.HomeViewModel
 import com.unimate.app.feature.settings.SettingsViewModel
 import com.unimate.app.ui.navigation.UniMateNavHost
@@ -31,6 +33,18 @@ class MainActivity : ComponentActivity() {
     }
     private val settingsViewModel by viewModels<SettingsViewModel> {
         viewModelFactory { initializer { SettingsViewModel(app.settingsRepository) } }
+    }
+    private val calendarViewModel by viewModels<CalendarViewModel> {
+        viewModelFactory {
+            initializer {
+                val application = app
+                CalendarViewModel(application.calendarRepository) {
+                    listOf("holidays/lk-2026.tsv", "holidays/lk-2027.tsv").map { file ->
+                        application.assets.open(file).bufferedReader(Charsets.UTF_8).use(HolidayCatalogParser::parse)
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 UniMateNavHost(
                     home = home,
                     preferences = settings,
+                    calendar = calendarViewModel,
                     saveFailed = saveFailed,
                     onThemeChange = { settingsViewModel.setThemeMode(it) },
                     onOnboardingComplete = { settingsViewModel.completeOnboarding() },

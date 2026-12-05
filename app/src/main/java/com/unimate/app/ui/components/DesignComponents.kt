@@ -83,6 +83,7 @@ fun ScreenHeader(
     title: String,
     onBack: (() -> Unit)?,
     branded: Boolean = false,
+    @DrawableRes leadingIcon: Int? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -105,6 +106,8 @@ fun ScreenHeader(
             }
         } else if (branded) {
             Image(painterResource(R.drawable.ic_unimate_brand), null, Modifier.size(30.dp))
+        } else if (leadingIcon != null) {
+            Icon(painterResource(leadingIcon), null, modifier = Modifier.size(24.dp), tint = Color.White)
         }
         Text(
             title,

@@ -1,0 +1,133 @@
+package com.unimate.app.data.repository
+
+import androidx.room.withTransaction
+import com.unimate.app.data.local.CalendarEventEntity
+import com.unimate.app.data.local.HolidayCatalogEntity
+import com.unimate.app.data.local.UniMateDatabase
+import com.unimate.app.domain.calendar.CalendarEvent
+import com.unimate.app.domain.calendar.EventCategory
+import com.unimate.app.domain.calendar.EventDetails
+import com.unimate.app.domain.calendar.EventStatus
+import com.unimate.app.domain.calendar.HolidayCatalog
+import com.unimate.app.domain.calendar.HolidaySource
+import com.unimate.app.domain.calendar.LectureImpact
+import com.unimate.app.domain.calendar.RepeatFrequency
+import java.time.LocalDate
+import java.time.LocalTime
+import java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+enum class CatalogResult { IMPORTED, ALREADY_CURRENT, OLDER }
+
+class CalendarRepository(private val database: UniMateDatabase) {
+    private val dao = database.calendarDao()
+
+    fun observeWindow(from: LocalDate, through: LocalDate) =
+        dao.observeWindow(from.toEpochDay(), through.toEpochDay()).map { events -> events.map { it.toDomain() } }
+
+    fun observeSaved() = dao.observeSaved().map { events -> events.map { it.toDomain() } }
+    fun observeEvent(id: String) = dao.observeEvent(id).map { it?.toDomain() }
+    fun observeCatalogs(): Flow<List<HolidaySource>> = dao.observeCatalogs().map { sources ->
+        sources.map {
+            HolidaySource(it.key, it.year, it.sourceName, it.sourceUrl, LocalDate.ofEpochDay(it.verifiedDay), it.bundled)
+        }
+    }
+
+    suspend fun save(details: EventDetails, id: String? = null): String {
+        val normalized = details.normalized()
+        require(normalized.validationError() == null)
+        return database.withTransaction {
+            val now = System.currentTimeMillis()
+            if (id == null) {
+                val newId = UUID.randomUUID().toString()
+                dao.insert(normalized.toEntity(newId, now, now))
+                newId
+            } else {
+                val existing = checkNotNull(dao.event(id))
+                check(existing.catalogKey == null)
+                check(dao.update(normalized.toEntity(id, existing.createdAt, now)) == 1)
+                id
+            }
+        }
+    }
+
+    suspend fun delete(id: String): Boolean = dao.deleteLocalEvent(id) == 1
+
+    suspend fun importCatalog(catalog: HolidayCatalog, bundled: Boolean = false): CatalogResult =
+        database.withTransaction {
+            val current = dao.catalog(catalog.key)
+            val verifiedDay = catalog.verifiedOn.toEpochDay()
+            if (current != null && verifiedDay < current.verifiedDay) return@withTransaction CatalogResult.OLDER
+            val existing = dao.catalogEvents(catalog.key).associateBy { it.id }
+            val now = System.currentTimeMillis()
+            val metadata = HolidayCatalogEntity(
+                catalog.key, catalog.year, catalog.sourceName, catalog.sourceUrl, verifiedDay, bundled,
+            )
+            val entries = catalog.entries.map { entry ->
+                val id = catalog.eventId(entry)
+                val old = existing[id]
+                val candidate = entry.details.toEntity(id, old?.createdAt ?: now, old?.updatedAt ?: now, catalog.key)
+                if (old == candidate) candidate else candidate.copy(updatedAt = now)
+            }
+            // A repeated file keeps its existing provenance and timestamps.
+            if (current?.copy(bundled = bundled) == metadata && entries.size == existing.size &&
+                entries.all { existing[it.id] == it }
+            ) return@withTransaction CatalogResult.ALREADY_CURRENT
+            if (bundled && current != null && verifiedDay == current.verifiedDay) {
+                return@withTransaction CatalogResult.ALREADY_CURRENT
+            }
+            dao.upsertCatalog(metadata)
+            dao.deleteMissingHolidays(catalog.key, entries.map { it.id })
+            dao.upsertEntries(entries)
+            CatalogResult.IMPORTED
+        }
+}
+
+private fun EventDetails.toEntity(id: String, createdAt: Long, updatedAt: Long, catalogKey: String? = null) =
+    CalendarEventEntity(
+        id = id,
+        title = title,
+        category = category.name,
+        description = description,
+        startDay = startDate.toEpochDay(),
+        endDay = endDate.toEpochDay(),
+        lastDay = lastPossibleDay.toEpochDay(),
+        allDay = allDay,
+        startMinute = startTime?.let { it.hour * 60 + it.minute },
+        endMinute = endTime?.let { it.hour * 60 + it.minute },
+        frequency = frequency.name,
+        repeatUntilDay = repeatUntil?.toEpochDay(),
+        status = status.name,
+        lectureImpact = lectureImpact.name,
+        lectureException = lectureException,
+        reminderMinutes = reminderMinutes,
+        semesterId = semesterId,
+        catalogKey = catalogKey,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+
+private fun CalendarEventEntity.toDomain() = CalendarEvent(
+    id = id,
+    details = EventDetails(
+        title = title,
+        startDate = LocalDate.ofEpochDay(startDay),
+        endDate = LocalDate.ofEpochDay(endDay),
+        category = EventCategory.valueOf(category),
+        description = description,
+        allDay = allDay,
+        startTime = startMinute?.let { LocalTime.of(it / 60, it % 60) },
+        endTime = endMinute?.let { LocalTime.of(it / 60, it % 60) },
+        frequency = RepeatFrequency.valueOf(frequency),
+        repeatUntil = repeatUntilDay?.let(LocalDate::ofEpochDay),
+        status = EventStatus.valueOf(status),
+        lectureImpact = LectureImpact.valueOf(lectureImpact),
+        lectureException = lectureException,
+        reminderMinutes = reminderMinutes,
+        semesterId = semesterId,
+    ),
+    catalogKey = catalogKey,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+)
