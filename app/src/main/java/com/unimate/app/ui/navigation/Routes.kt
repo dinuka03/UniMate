@@ -25,6 +25,7 @@ enum class Destination(@StringRes val label: Int, @DrawableRes val icon: Int? = 
     CALCULATOR(R.string.reports_calculator),
     SETTINGS(R.string.nav_settings),
     NOTIFICATIONS(R.string.settings_notifications),
+    NOTIFICATION_CENTER(R.string.notification_center),
     LANGUAGE(R.string.settings_language),
     ABOUT(R.string.settings_about);
 

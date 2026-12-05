@@ -59,6 +59,11 @@ import com.unimate.app.feature.timetable.ScheduleViewModel
 import com.unimate.app.feature.timetable.ScheduledDetails
 import com.unimate.app.feature.timetable.display
 import com.unimate.app.feature.home.DashboardSchedule
+import com.unimate.app.feature.reminder.ReminderUi
+import com.unimate.app.feature.reminder.ReminderLink
+import com.unimate.app.feature.reminder.ReminderCenter
+import com.unimate.app.feature.reminder.ReminderSettings
+import com.unimate.app.feature.reminder.HomeReminders
 import java.time.LocalDateTime
 import com.unimate.app.feature.timetable.ImportPreviewScreen
 import com.unimate.app.feature.timetable.ImportTimetableScreen
@@ -83,12 +88,19 @@ fun UniMateNavHost(
     onThemeChange: (ThemeMode) -> Unit,
     onOnboardingComplete: () -> Unit,
     onHeaderChanged: (Boolean) -> Unit = {},
+    reminders: ReminderUi? = null,
+    reminderLink: ReminderLink? = null,
+    onReminderLinkOpened: () -> Unit = {},
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
     val currentHome by rememberUpdatedState(home)
     val currentPreferences by rememberUpdatedState(preferences)
     val currentSaveFailed by rememberUpdatedState(saveFailed)
+    val currentReminders by rememberUpdatedState(reminders)
     val nav = rememberNavController()
+    var reminderOccurrence by rememberSaveable { mutableStateOf<String?>(null) }
+    var reminderNavigation by rememberSaveable { mutableStateOf<Long?>(null) }
+    var todayRequest by rememberSaveable { mutableStateOf<Long?>(null) }
     var lectureId by rememberSaveable { mutableStateOf<String?>(null) }
     var calendarDay by rememberSaveable { mutableLongStateOf(LocalDate.now().toEpochDay()) }
     var calendarTab by rememberSaveable { mutableStateOf(CalendarTab.CALENDAR) }
@@ -122,6 +134,19 @@ fun UniMateNavHost(
     }
 
     LaunchedEffect(onboarding) { onHeaderChanged(!onboarding) }
+    LaunchedEffect(reminderLink, preferences.onboarded, entry == null) {
+        val link = reminderLink ?: return@LaunchedEffect
+        if (!preferences.onboarded || entry == null) return@LaunchedEffect
+        if (link.today) {
+            todayRequest = link.nonce
+            open(Destination.TIMETABLE)
+        } else {
+            reminderOccurrence = link.occurrenceId
+            reminderNavigation = link.nonce
+            open(Destination.NOTIFICATION_CENTER)
+        }
+        onReminderLinkOpened()
+    }
     LaunchedEffect(preferences.onboarded, entry?.destination?.route) {
         if (preferences.onboarded && entry?.destination?.route == Destination.ONBOARDING.route) {
             nav.navigate(Destination.HOME.route) { popUpTo(Destination.ONBOARDING.route) { inclusive = true } }
@@ -141,7 +166,11 @@ fun UniMateNavHost(
                     leadingIcon = R.drawable.ic_month_grid.takeIf { destination == Destination.CALENDAR },
                 ) {
                     if (destination == Destination.HOME) {
-                        HeaderAction(R.drawable.ic_bell, R.string.settings_notifications) { open(Destination.NOTIFICATIONS) }
+                        HeaderAction(R.drawable.ic_bell, R.string.notification_center) {
+                            reminderOccurrence = null
+                            reminderNavigation = null
+                            open(Destination.NOTIFICATION_CENTER)
+                        }
                         HeaderAction(R.drawable.ic_settings, R.string.nav_settings) { open(Destination.SETTINGS) }
                     } else if (destination == Destination.CALENDAR) {
                         HeaderAction(R.drawable.ic_search, R.string.cal_search) { calendarTab = CalendarTab.EVENTS }
@@ -187,7 +216,18 @@ fun UniMateNavHost(
                         live.firstOrNull { LocalDateTime.of(it.day,java.time.LocalTime.parse(it.start))>=now }?.display(),
                         null,null,null)
                 }
-                HomeScreen(currentHome,openImport,now,dashboard)
+                val nextTime = rows.firstOrNull {
+                    !it.cancelled && LocalDateTime.of(it.day,java.time.LocalTime.parse(it.start)) >= now
+                }?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
+                HomeScreen(currentHome,openImport,now,dashboard) {
+                    currentReminders?.let { ui ->
+                        HomeReminders(ui, nextTime?.let { java.time.Duration.between(now,it).toMinutes() }) { id ->
+                            reminderOccurrence = id
+                            reminderNavigation = android.os.SystemClock.elapsedRealtimeNanos()
+                            open(Destination.NOTIFICATION_CENTER)
+                        }
+                    }
+                }
             }
             screen(Destination.TIMETABLE) {
                 val rows by schedule.lectures.collectAsStateWithLifecycle()
@@ -195,7 +235,7 @@ fun UniMateNavHost(
                 TimetableScreen(openImport, { open(Destination.CALENDAR) }, { open(Destination.TIMETABLE_MANAGEMENT) },
                     lecturesOn={ day -> rows.filter { it.day==day }.map { it.display() } },
                     onLecture={ day,index -> rows.filter { it.day==day }.getOrNull(index)?.let { openDetails(it.row.occurrenceId) } },
-                    semesterActive=active!=null,today=LocalDate.now(schedule.zone()))
+                    semesterActive=active!=null,today=LocalDate.now(schedule.zone()), todayRequest=todayRequest)
             }
             screen(Destination.CALENDAR) {
                 val rows by schedule.lectures.collectAsStateWithLifecycle()
@@ -265,7 +305,16 @@ fun UniMateNavHost(
                 )
             }
             screen(Destination.EDIT_TIMETABLE) { SemesterManagementScreen(schedule,openImport) { open(Destination.IMPORT_PREVIEW) } }
-            screen(Destination.LECTURE_DETAILS) { ScheduledDetails(schedule,lectureId) { nav.popBackStack() } }
+            screen(Destination.LECTURE_DETAILS) {
+                ScheduledDetails(schedule, lectureId, close = { nav.popBackStack() }) { id ->
+                    val ui = currentReminders
+                    if (ui != null) com.unimate.app.feature.reminder.ChangeIntentionButton(ui, id) {
+                        reminderOccurrence = id
+                        reminderNavigation = android.os.SystemClock.elapsedRealtimeNanos()
+                        open(Destination.NOTIFICATION_CENTER)
+                    }
+                }
+            }
             screen(Destination.RECORDS) { RecordsScreen(onDetails = { open(Destination.RECORD_DETAILS) }) }
             screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen() }
             screen(Destination.REPORTS) { ReportsScreen({ open(Destination.CALCULATOR) }) }
@@ -278,9 +327,20 @@ fun UniMateNavHost(
                     currentPreferences.themeMode, currentSaveFailed, onThemeChange,
                     { open(Destination.LANGUAGE) }, { open(Destination.SEMESTERS) },
                     { open(Destination.TIMETABLE_MANAGEMENT) }, planned,
+                    onNotifications = if (currentReminders != null) {{ open(Destination.NOTIFICATIONS) }} else null,
                 )
             }
-            screen(Destination.NOTIFICATIONS) { NotificationsScreen(planned) }
+            screen(Destination.NOTIFICATIONS) {
+                val ui = currentReminders
+                if (ui != null) ReminderSettings(ui) else NotificationsScreen(planned)
+            }
+            screen(Destination.NOTIFICATION_CENTER) {
+                val ui = currentReminders
+                if (ui == null) NotificationsScreen(planned)
+                else androidx.compose.runtime.key(reminderNavigation) {
+                    ReminderCenter(ui, reminderOccurrence, openDetails) { open(Destination.NOTIFICATIONS) }
+                }
+            }
             screen(Destination.LANGUAGE) { LanguageScreen { planned(PlannedFeature.SINHALA) } }
             screen(Destination.ABOUT) { AboutScreen() }
             screen(Destination.WORKFLOW) {

@@ -90,7 +90,24 @@ PDFBox-Android is Apache-2.0 licensed and supports the project's Android version
 
 The private acceptance PDF stays outside the repository and APK. A local JVM acceptance run matched all 19 source sessions by day, module code, time range, and group. It matched 11 module records, 7 online sessions, and 4 alternating rules. The Wednesday subcolumns and Thursday shared lab cell remain distinct in the draft. Recurrence anchors and unlabeled scheduling fields require review.
 
-Phase 04 covers notification delivery and version reconciliation for reminders. Phase 05 covers attendance persistence and lecture confirmation.
+## Notifications and confirmations
+
+Open the Home bell to view the Notification Center. Pending shows actionable and snoozed questions, Upcoming shows scheduled reminders, and History records reminder attempts and their workflow status. Use Settings under Notification Center to configure the morning schedule, individual lecture and post-lecture reminders, Calendar events, daily and Sunday activity summaries, quiet hours, and repeats. The app asks for Android notification permission from this screen on Android 13 and later.
+
+One-time AlarmManager wakeups drive the next due reminder, the next lecture-end transition, or the next day’s reconciliation. A separate inexact backup can recover if Android revokes exact alarm access. With special access the app uses exact allow-while-idle scheduling where Android permits. Without it the app uses inexact allow-while-idle delivery. Android may delay reminders in Doze, and manufacturer battery policies and force-stop can prevent background execution. Reopening UniMate reconciles the queue. The app uses no foreground service, periodic WorkManager job, wake lock, network service, or battery exemption. See [scheduling alarms](https://developer.android.com/develop/background-work/services/alarms), [exact alarm access](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms), and [notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+
+Boot after unlock, app updates, time and time-zone changes, exact access grants, foreground resume, timetable and Calendar edits, and DataStore changes trigger reconciliation. The active academic time zone determines lecture and summary times. Calendar reminders use stored offsets, with 09:00 as the local reference for an all-day event. Ordinary holidays appear in summaries. A confirmed no-lecture holiday or an explicit lecture override affects lecture reminders through the existing scheduler.
+
+Each lecture starts with an availability question. Confirming that it is on opens the intention question. After its end, the app asks about actual attendance or first asks whether the lecture took place. A cancellation and a student absence have different reason lists and optional notes. For a postponement, open timetable details to enter a confirmed replacement date or time. Ignoring or dismissing a notification leaves the question pending. The default automatic repeat is every 30 minutes until confirmed, with limits at three attempts, five attempts, or the end of the lecture day. Limits apply per question. A manual snooze uses the selected duration and defers again if it lands during quiet hours. The default quiet period is 22:00 to 06:00.
+
+Room schema **4** adds response and reminder-delivery tables with a non-destructive v3 to v4 migration. A response is validated against the active occurrence ID, scheduled times, and current question. Delivery attempts record submission to Android. Phase 05 will consume the distinct actual-response and cancellation fields when building final attendance records and analytics.
+
+### Manual Android verification
+
+1. Install the debug APK, open Notification Center settings, allow or deny Android notifications, and try the test notification. Grant or revoke exact access and check the status when returning to UniMate.
+2. Add a near-future test lecture and a Calendar event with an offset. Background the app, then verify the lecture and event notices. Use adjacent and overlapping lectures to check grouping.
+3. Ignore a lecture notice to verify a repeat. Try both availability answers, reasons, manual snooze, and the post-lecture transition. Set a short quiet period around the next due reminder to check deferral.
+4. Change the timetable time, switch semesters, or cancel the lecture. Verify that the old action no longer applies. Reboot, unlock, and verify that pending state and alarm scheduling recover.
 
 ## Measure the release APK
 

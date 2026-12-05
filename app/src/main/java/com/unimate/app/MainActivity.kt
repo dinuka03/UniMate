@@ -1,6 +1,14 @@
 package com.unimate.app
 
 import android.os.Bundle
+import android.content.Intent
+import androidx.compose.runtime.mutableIntStateOf
+import com.unimate.app.feature.reminder.OpenReminders
+import com.unimate.app.feature.reminder.OpenToday
+import com.unimate.app.feature.reminder.ReminderKey
+import com.unimate.app.feature.reminder.ReminderLink
+import com.unimate.app.feature.reminder.ReminderUi
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -50,9 +58,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var permissionRevision by mutableIntStateOf(0)
+    private var reminderLink by mutableStateOf<ReminderLink?>(null)
+
+    private fun readReminderLink(intent: Intent) {
+        if (intent.action !in setOf(OpenToday, OpenReminders)) return
+        reminderLink = ReminderLink(intent.action == OpenToday, intent.getStringExtra(ReminderKey)?.take(256),
+            android.os.SystemClock.elapsedRealtimeNanos())
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readReminderLink(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        permissionRevision++
+        app.reminderScope.launch {
+            try { app.reminderEngine.refresh() }
+            catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                android.util.Log.w("UniMateReminders", "Could not refresh reminders", error)
+            }
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) readReminderLink(intent)
         splashScreen.setKeepOnScreenCondition { settingsViewModel.preferences.value == null }
         enableEdgeToEdge()
         setContent {
@@ -75,6 +110,9 @@ class MainActivity : ComponentActivity() {
             UniMateTheme(darkTheme) {
                 UniMateNavHost(
                     home = home,
+                    reminders = ReminderUi(app.reminderEngine, app.androidReminders, permissionRevision),
+                    reminderLink = reminderLink,
+                    onReminderLinkOpened = { reminderLink = null },
                     schedule = scheduleViewModel,
                     preferences = settings,
                     calendar = calendarViewModel,

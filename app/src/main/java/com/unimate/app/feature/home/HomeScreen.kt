@@ -44,6 +44,7 @@ fun HomeScreen(
     onImport: () -> Unit,
     now: LocalDateTime = LocalDateTime.now(),
     schedule: DashboardSchedule? = null,
+    reminders: @Composable () -> Unit = {},
 ) {
     ScreenContent {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -90,6 +91,7 @@ fun HomeScreen(
             ),
         )
 
+        reminders()
         SectionHeader(stringResource(R.string.home_next_lecture))
         val next = schedule?.next
         if (next != null) LectureCard(next)

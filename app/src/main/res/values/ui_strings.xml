@@ -144,6 +144,7 @@
     <string name="settings_daily_summary">Daily summary</string>
     <string name="settings_warnings">Attendance warnings</string>
     <string name="settings_academic">Academic</string>
+    <string name="notification_center">Notification Center</string>
     <string name="settings_active_semester">Active semester</string>
     <string name="settings_language">App language</string>
     <string name="settings_language_english">English</string>

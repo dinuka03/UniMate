@@ -69,7 +69,9 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
 }
 
 @Composable
-fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit) {
+fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit,
+    confirmationActions: @Composable (String) -> Unit = {},
+) {
     val lectures by model.lectures.collectAsStateWithLifecycle()
     val entry=lectures.find { it.row.occurrenceId==id }
     if(entry==null) { LectureDetailsScreen(); return }
@@ -95,6 +97,7 @@ fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit) {
         LectureCard(entry.display())
         DetailRow("Date",entry.day.toString())
         DetailRow("Recurrence",rule.cycle.name)
+        if (!entry.cancelled) confirmationActions(entry.row.occurrenceId)
         if(rule.lecturer.isNotBlank()) DetailRow("Lecturers",rule.lecturer)
         if(rule.credits.isNotBlank()) DetailRow("Credits",rule.credits)
         if(LocalDate.parse(entry.row.originalDay)>=LocalDate.now(model.zone())) {

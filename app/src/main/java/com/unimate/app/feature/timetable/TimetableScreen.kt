@@ -44,9 +44,16 @@ fun TimetableScreen(
     onLecture: ((LocalDate,Int)->Unit)? = null,
     semesterActive: Boolean = false,
     today: LocalDate = LocalDate.now(),
+    todayRequest: Long? = null,
 ) {
     var view by rememberSaveable { mutableStateOf(TimetableView.WEEK) }
     var selectedDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    androidx.compose.runtime.LaunchedEffect(todayRequest) {
+        if (todayRequest != null) {
+            selectedDay = today.toEpochDay()
+            view = TimetableView.DAY
+        }
+    }
     val date = LocalDate.ofEpochDay(selectedDay)
     val firstDay = date.with(WeekFields.of(Locale.getDefault()).dayOfWeek(), 1)
     val increment = if (view == TimetableView.WEEK) 7L else 1L

@@ -68,6 +68,7 @@ fun SettingsScreen(
     onSemesters: () -> Unit,
     onTimetables: () -> Unit,
     onPlanned: (PlannedFeature) -> Unit,
+    onNotifications: (() -> Unit)? = null,
 ) {
     ScreenContent {
         SettingsGroup(stringResource(R.string.settings_appearance)) {
@@ -88,7 +89,10 @@ fun SettingsScreen(
                 R.drawable.ic_settings, onLanguage,
             )
         }
-        NotificationSettingsGroup(onPlanned)
+        if (onNotifications == null) NotificationSettingsGroup(onPlanned)
+        else Panel {
+            SettingsRow(stringResource(R.string.settings_notifications), icon = R.drawable.ic_bell, onClick = onNotifications)
+        }
         SettingsGroup(stringResource(R.string.settings_academic)) {
             SettingsRow(stringResource(R.string.settings_active_semester), icon = R.drawable.ic_calendar, onClick = onSemesters)
             SettingsRow(stringResource(R.string.student_group), icon = R.drawable.ic_calendar, onClick = onTimetables)

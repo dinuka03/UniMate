@@ -7,6 +7,14 @@ import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.SettingsRepository
 import com.unimate.app.data.repository.SemesterRepository
+import com.unimate.app.data.repository.NoticePreferences
+import com.unimate.app.feature.reminder.AndroidReminders
+import com.unimate.app.feature.reminder.ReminderEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class UniMateApplication : Application() {
     private val database by lazy {
@@ -19,4 +27,22 @@ class UniMateApplication : Application() {
     val semesterRepository by lazy { SemesterRepository(database.semesterDao()) }
     val settingsRepository by lazy { SettingsRepository(this) }
     val calendarRepository by lazy { CalendarRepository(database) }
+    val reminderScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val androidReminders by lazy { AndroidReminders(this) }
+    val reminderEngine by lazy {
+        ReminderEngine(database, scheduleRepository, calendarRepository, NoticePreferences(this), androidReminders)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        androidReminders.makeChannels()
+        reminderScope.launch {
+            try {
+                reminderEngine.observe()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                android.util.Log.w("UniMateReminders", "Reminder observation failed", error)
+            }
+        }
+    }
 }
