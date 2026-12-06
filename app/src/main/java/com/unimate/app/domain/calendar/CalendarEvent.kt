@@ -9,7 +9,7 @@ import java.time.temporal.ChronoUnit
 enum class EventCategory {
     PUBLIC_HOLIDAY, POYA_DAY, UNIVERSITY_HOLIDAY, SPECIAL_DAY, LECTURE, ONLINE_LECTURE,
     LAB, TUTORIAL, EXAMINATION, QUIZ, ASSIGNMENT, PROJECT_DEADLINE, SEMESTER_START,
-    SEMESTER_END, PERSONAL_EVENT, OTHER;
+    SEMESTER_END, PERSONAL_EVENT, OTHER, PRACTICAL_SUBMISSION, PRESENTATION;
 
     val isHolidayOrSpecialDay: Boolean
         get() = this in holidayCategories
@@ -90,14 +90,19 @@ data class CalendarEvent(
     val catalogKey: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
+    val task: AcademicTask? = null,
 )
 
 data class EventOccurrence(val event: CalendarEvent, val date: LocalDate) {
-    val endDate: LocalDate get() = date.plusDays(event.details.durationDays)
-    val lastOccupiedDate: LocalDate get() = date.plusDays(event.details.occupiedDaysAfterStart)
+    val endDate: LocalDate get() = if (event.task != null) date else date.plusDays(event.details.durationDays)
+    val lastOccupiedDate: LocalDate get() = if (event.task != null) date else date.plusDays(event.details.occupiedDaysAfterStart)
 }
 
 fun CalendarEvent.occurrences(from: LocalDate, through: LocalDate): Sequence<EventOccurrence> = sequence {
+    if (task != null) {
+        if (details.endDate in from..through) yield(EventOccurrence(this@occurrences, details.endDate))
+        return@sequence
+    }
     val start = details.startDate
     val firstRelevant = maxOf(start, from.minusDays(details.occupiedDaysAfterStart))
     val lastStart = minOf(through, details.repeatUntil ?: start)

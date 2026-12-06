@@ -16,10 +16,6 @@ enum class PlannedFeature(val label: Int, val note: Int) {
     GROUP(R.string.student_group, R.string.settings_academic_planned),
     TARGET(R.string.reports_target, R.string.settings_academic_planned),
     SINHALA(R.string.settings_language_sinhala, R.string.settings_language_note),
-    ASSIGNMENTS(R.string.settings_assignments, R.string.settings_tools_planned),
-    EXAMS(R.string.settings_exams, R.string.settings_tools_planned),
-    WIDGET(R.string.settings_widget, R.string.settings_tools_planned),
-    SUMMARIES(R.string.settings_summaries, R.string.settings_tools_planned),
     BACKUP(R.string.settings_backup, R.string.settings_tools_planned),
     EXPORTS(R.string.settings_exports, R.string.settings_tools_planned),
 }

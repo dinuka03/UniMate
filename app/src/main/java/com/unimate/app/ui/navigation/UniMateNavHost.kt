@@ -29,6 +29,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.unimate.app.R
+import com.unimate.app.UniMateApplication
+import kotlinx.coroutines.flow.first
+import com.unimate.app.feature.productivity.*
 import com.unimate.app.data.repository.AppPreferences
 import com.unimate.app.domain.ThemeMode
 import com.unimate.app.feature.attendance.AttendanceRecordDetailsScreen
@@ -91,6 +94,7 @@ import java.time.LocalDate
 
 private const val ADD_EVENT = "calendar/add/{day}/{holiday}"
 private const val EVENT_DETAILS = "calendar/event/{id}/{day}"
+private const val TASK = "academic-task/{id}"
 private const val EDIT_EVENT = "calendar/edit/{id}"
 
 @Composable
@@ -108,6 +112,7 @@ fun UniMateNavHost(
     onReminderLinkOpened: () -> Unit = {},
     attendance: AttendanceViewModel? = null,
     analytics: AnalyticsViewModel? = null,
+    productivity: UniMateApplication? = null,
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
     val currentHome by rememberUpdatedState(home)
@@ -128,6 +133,7 @@ fun UniMateNavHost(
     var toolModule by rememberSaveable { mutableStateOf<Long?>(null) }
     var recordLink by remember { mutableStateOf<ReportLink?>(null) }
     val nav = rememberNavController()
+    var plannerView by rememberSaveable { mutableStateOf(TaskView.All) }
     var reminderOccurrence by rememberSaveable { mutableStateOf<String?>(null) }
     var reminderNavigation by rememberSaveable { mutableStateOf<Long?>(null) }
     var todayRequest by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -146,6 +152,7 @@ fun UniMateNavHost(
         ADD_EVENT -> if (entry?.arguments?.getBoolean("holiday") == true) R.string.cal_add_holiday else R.string.cal_add
         EVENT_DETAILS -> R.string.cal_details
         EDIT_EVENT -> R.string.cal_edit
+        TASK -> R.string.task_details
         else -> when (destination) {
             Destination.HOME -> R.string.app_name
             null -> LectureStep.entries.firstOrNull { it.route == route }?.title
@@ -155,6 +162,7 @@ fun UniMateNavHost(
         }
     }
     val open: (Destination) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
+    val openTask: (String) -> Unit = { nav.navigate("academic-task/${Uri.encode(it)}") { launchSingleTop = true } }
     val planned: (PlannedFeature) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val lecture: (LectureStep) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val openImport = { schedule.fresh(); open(Destination.IMPORT) }
@@ -184,6 +192,10 @@ fun UniMateNavHost(
             reportModule=link.subject.module
             reportNonce=link.nonce
             open(Destination.REPORTS)
+        } else if (link.reports) {
+            openReports()
+        } else if (link.lecture != null) {
+            openDetails(link.lecture)
         } else if (link.today) {
             todayRequest = link.nonce
             open(Destination.TIMETABLE)
@@ -271,6 +283,12 @@ fun UniMateNavHost(
                 }
                 val nextTime = next?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
                 HomeScreen(currentHome,openImport,now,dashboard) {
+                    productivity?.let { app ->
+                        ProductivityHome(app.calendarRepository, active?.id, now, { view ->
+                            plannerView = view
+                            open(Destination.ACADEMIC_PLANNER)
+                        }, openTask) { open(Destination.ASSISTANT) }
+                    }
                     if (analytics != null) HomeAnalytics(reportState,openReports)
                     currentReminders?.let { ui ->
                         HomeReminders(ui, nextTime?.let { java.time.Duration.between(now,it).toMinutes() }) { id ->
@@ -314,6 +332,7 @@ fun UniMateNavHost(
                             val id = occurrence.event.id.removePrefix("schedule/")
                             if (attendance == null) openDetails(id) else openRecord(id)
                         }
+                        else if (occurrence.event.task != null && productivity != null) openTask(occurrence.event.id)
                         else nav.navigate("calendar/event/${Uri.encode(occurrence.event.id)}/${occurrence.date.toEpochDay()}") {
                             launchSingleTop = true
                         }
@@ -405,7 +424,40 @@ fun UniMateNavHost(
                 if (analytics != null) AttendanceTargets(analytics,reportState,toolSemester,subject(toolSemester,toolModule))
             }
             screen(Destination.MORE) {
-                MoreScreen({ open(Destination.SETTINGS) }, { open(Destination.WORKFLOW) }, { open(Destination.ABOUT) }, planned)
+                MoreScreen({ open(Destination.SETTINGS) }, { open(Destination.WORKFLOW) }, { open(Destination.ABOUT) }, planned,
+                    onPlanner = { plannerView = TaskView.All; open(Destination.ACADEMIC_PLANNER) },
+                    onAssistant = { open(Destination.ASSISTANT) }, onWidgets = { open(Destination.WIDGETS) })
+            }
+            screen(Destination.ACADEMIC_PLANNER) {
+                productivity?.let { app ->
+                    val terms by app.scheduleRepository.semesters.collectAsStateWithLifecycle(emptyList())
+                    AcademicPlanner(app.calendarRepository, terms, plannerView, { openTask("new") }, openTask)
+                }
+            }
+            composable(TASK, arguments = listOf(navArgument("id") { type = NavType.StringType })) { taskEntry ->
+                productivity?.let { app ->
+                    val terms by app.scheduleRepository.semesters.collectAsStateWithLifecycle(emptyList())
+                    val id = taskEntry.arguments?.getString("id")?.takeUnless { it == "new" }
+                    AcademicTaskScreen(app.calendarRepository, terms, id, LocalDate.now(schedule.zone())) { nav.popBackStack() }
+                }
+            }
+            screen(Destination.ASSISTANT) {
+                productivity?.let { app ->
+                    AssistantScreen({ app.studentSnapshots().first() }) { link ->
+                        when (link) {
+                            AssistantLink.Timetable -> {
+                                todayRequest = android.os.SystemClock.elapsedRealtimeNanos()
+                                open(Destination.TIMETABLE)
+                            }
+                            AssistantLink.Reports -> openReports()
+                            AssistantLink.Calendar -> open(Destination.CALENDAR)
+                            AssistantLink.Planner -> { plannerView = TaskView.All; open(Destination.ACADEMIC_PLANNER) }
+                        }
+                    }
+                }
+            }
+            screen(Destination.WIDGETS) {
+                WidgetsScreen()
             }
             screen(Destination.SETTINGS) {
                 SettingsScreen(

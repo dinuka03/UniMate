@@ -126,9 +126,9 @@ What-if edits do not write to attendance. The selected scenario assumes that eve
 
 Attendance Risk alerts use the active semester’s confirmed subject outcomes and remaining eligible sessions. The near-target margin defaults to five percentage points and can be changed or disabled through attendance warning settings. The app warns on meaningful changes and recovery, with a 24-hour cooldown per module. It suppresses warnings without confirmed attendance. The existing reminder queue handles permission, master switch, quiet hours, alarm recovery, and delivery-attempt history. Alerts open the matching subject report.
 
-Room stays at schema 5. Reports derive from Room flows and run aggregation off the UI thread. DataStore holds targets, warning settings, and the trend preference. The existing reminder delivery table stores warning attempts for deduplication. Charts use native Compose Canvas and include text legends.
+Phase 06 used Room schema 5. Reports derive from Room flows and run aggregation off the UI thread. DataStore holds targets, warning settings, and the trend preference. The existing reminder delivery table stores warning attempts for deduplication. Charts use native Compose Canvas and include text legends.
 
-On an Android device, verify small-screen and dark-theme Reports, chart drill-down, filters, calculator edits, and a correction that updates both Home and Reports. Then confirm a below-target alert, quiet-hour deferral, cooldown, and recovery. Offline Smart Chat is reserved for Phase 07, and export and backup are reserved for Phase 08.
+On an Android device, verify small-screen and dark-theme Reports, chart drill-down, filters, calculator edits, and a correction that updates both Home and Reports. Then confirm a below-target alert, quiet-hour deferral, cooldown, and recovery. See the Phase 07 verification steps below for the Planner, widgets and offline Assistant.
 
 ### Manual Android verification
 
@@ -137,6 +137,44 @@ On an Android device, verify small-screen and dark-theme Reports, chart drill-do
 3. Ignore a lecture notice to verify a repeat. Try both availability answers, reasons, manual snooze, and the post-lecture transition. Set a short quiet period around the next due reminder to check deferral.
 4. Change the timetable time, switch semesters, or cancel the lecture. Verify that the old action no longer applies. Reboot, unlock, and verify that pending state and alarm scheduling recover.
 5. After a lecture, submit an actual result from a notification and verify it in Records. Correct it, inspect the before and after answers in history, and check the Home and Calendar badges. Archive the semester and confirm the record remains available.
+
+## Phase 07 student productivity
+
+Open **More** for Academic Planner, UniMate Assistant, and Home Screen Widgets. Home also links to open academic tasks and the next saved examination and assignment when available.
+
+### Academic Planner
+
+Create assignments, examinations, quizzes, practical submissions, project deadlines, presentations, or other tasks. Save a title, description, start and due dates and times, semester, module, priority, and optional notes. Search and filter by module, semester, priority or status. Views include today, this week, upcoming, overdue, completed and exams. Priorities run from Low through Normal and High to Urgent. Mark a task Pending, In progress, Completed, or Cancelled. The Planner derives Overdue for an open task past its deadline in the academic timezone. Completion records a timestamp, and reopening clears it. Switching and archiving semesters retain tasks.
+
+The Calendar agenda places tasks on the due date and opens the same editable record. Category filters include task categories, and completed tasks stay in Calendar history. Task completion is independent of lecture attendance.
+
+Configure reminders at the deadline, 15 or 30 minutes before, 1 hour before, 1, 3 or 7 days before, or as custom minute offsets. Additional offsets require explicit selection. The existing scheduler deduplicates offsets, reconciles changes, and suppresses future reminders for completed or cancelled tasks. Notification permission, quiet hours and existing event and master switches apply. Reminders already delivered retain their delivery history. Eligible tasks can remind across semester switches.
+
+### Home screen widgets
+
+UniMate uses native Android AppWidgetProvider and RemoteViews with zero new library dependencies. Next Lecture defaults to 4×2 cells (220×135 dp metadata) and opens the displayed lecture, with Timetable as the empty-state destination. Today’s Timetable defaults to 4×3 (250×185 dp) and opens today in Timetable. Attendance Overview defaults to 4×2 (220×135 dp) and opens Reports. All three support independent instances and launcher-controlled horizontal and vertical resizing, with a 180 dp minimum resize width. The Today widget shows more lecture rows when it has room. Attendance uses confirmed records from the active semester and shows Unavailable when the confirmed denominator is empty.
+
+The widgets refresh on launcher update callbacks, resizing and the refresh button. While the app process is alive with widgets installed, it observes timetable revisions, Calendar changes, semester selection, attendance, targets and appearance. Boot, time changes and app replacement request recovery refreshes. Android’s periodic widget callback uses a 30-minute request, and the launcher, battery state and Android can defer refreshes. The countdown reflects the last successful refresh. Widgets use the existing appearance preference and no continuous service.
+
+### UniMate Assistant
+
+Ask in English using saved records. Examples include “What lectures do I have tomorrow?”, “What is my attendance for CS101?”, “Can I miss my next lecture?”, “How many lectures must I attend to reach 80%?”, “What assignments are due this week?”, “Which tasks are overdue?”, and “Is today a public holiday?”. Module matching accepts case-insensitive codes and full titles. Ambiguous forecast requests list relevant choices. Relative dates follow the active semester’s timezone. Conditional forecasts use the Reports calculator and identify their target and assumptions. Holiday listings are independent of recorded lecture closures.
+
+Recognized aliases include “ada lectures monawada”, “heta lectures monawada”, “eelanga lecture eka”, “අද දේශන” and “හෙට දේශන”. Replies are in English. The assistant uses deterministic intent matching and local templates, explains unsupported requests, and provides relevant screen shortcuts. It reads local records without modifying them. Chat is held in the current screen session and can be cleared.
+
+### Persistence and offline operation
+
+Room schema 6 migrates schema 5 by retaining existing Calendar rows and adding nullable task fields, indexes, and an optional module foreign key. Tasks use the existing Calendar event ID for persistence and reminder identity. Earlier migration paths and DataStore preferences are retained. Semester and module associations use the existing IDs. The app requires neither a network connection nor a login, and Phase 07 adds no network permission, telemetry, external model or dependency.
+
+### Phase 07 device verification
+
+1. Install the debug APK and add all three widgets. Add a second copy of one widget, resize each widget, use Refresh and check the tap destination.
+2. Import or revise a synthetic timetable. Switch semesters, cancel or move a lecture, confirm and correct attendance, and check widget data against Timetable and Reports. Verify theme changes, app replacement and restart.
+3. Save an assignment and exam with distinct reminder offsets. Open them from Calendar, edit a deadline, mark it completed, confirm the history remains visible and check that pending reminders are removed. Reopen and verify future reminders resume. Try notification permission and quiet hours.
+4. Ask timetable, deadline, holiday and attendance questions in airplane mode. Check an unknown module or ambiguous forecast, clear chat, and repeat in light and dark appearance.
+5. Repeat the existing lecture availability, outcome and correction workflows. Run connected instrumentation, including the populated Room 5-to-6 test, when a device is attached.
+
+Phase 08 retains local backup and restore, PDF and CSV export, application security work and full localization. Release signing is deferred.
 
 ## Measure the release APK
 

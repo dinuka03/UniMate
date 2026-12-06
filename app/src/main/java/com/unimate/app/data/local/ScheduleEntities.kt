@@ -42,6 +42,10 @@ interface ScheduleDao {
     @Query("UPDATE semesters SET active=0 WHERE active=1") suspend fun deactivate()
     @Query("SELECT * FROM timetable_versions WHERE semesterId=:id ORDER BY id DESC") suspend fun versions(id: Long): List<VersionEntity>
     @Insert suspend fun insertVersion(row: VersionEntity): Long
+    @Query("SELECT * FROM modules ORDER BY code")
+    fun observeModules(): Flow<List<ModuleEntity>>
+    @Query("SELECT * FROM modules WHERE moduleId = :id")
+    suspend fun moduleById(id: Long): ModuleEntity?
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun insertModule(row: ModuleEntity): Long
     @Query("SELECT moduleId FROM modules WHERE semesterId=:id AND code=:code") suspend fun module(id: Long,code: String): Long
     @Insert suspend fun rules(rows: List<RuleEntity>)

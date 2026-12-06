@@ -1,0 +1,22 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:gravity="top"
+    android:background="@drawable/widget_light" android:padding="8dp">
+    <LinearLayout android:id="@+id/widget_content"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="6dp">
+        <TextView android:id="@+id/widget_title"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold"
+            android:textSize="13sp" android:maxLines="2" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_headline"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="3dp" android:textSize="15sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_body"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingTop="3dp" android:textSize="12sp" android:ellipsize="end" />
+    </LinearLayout>
+    <ImageButton android:id="@+id/widget_refresh" android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@drawable/widget_light" android:src="@drawable/ic_widget_refresh"
+        android:padding="12dp" android:contentDescription="@string/widget_refresh" />
+</LinearLayout>

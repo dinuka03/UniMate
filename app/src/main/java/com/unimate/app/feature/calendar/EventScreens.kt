@@ -366,7 +366,7 @@ private fun Modifier.calendarLabel(label: Int): Modifier {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EventTimeField(label: Int, value: LocalTime?, onChange: (LocalTime) -> Unit) {
+internal fun EventTimeField(label: Int, value: LocalTime?, onChange: (LocalTime) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     val labelText = stringResource(label)
     val time = value ?: LocalTime.of(9, 0)

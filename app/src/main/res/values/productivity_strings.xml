@@ -1,0 +1,16 @@
+<resources>
+    <string name="academic_planner">Academic Planner</string>
+    <string name="unimate_assistant">UniMate Assistant</string>
+    <string name="home_widgets">Home Screen Widgets</string>
+    <string name="task_practical">Practical submission</string>
+    <string name="task_presentation">Presentation</string>
+    <string name="task_details">Academic task</string>
+    <string name="widget_next">Next Lecture</string>
+    <string name="widget_today">Today’s Timetable</string>
+    <string name="widget_attendance">Attendance Overview</string>
+    <string name="widget_refresh">Refresh widget</string>
+    <string name="task_start_date">Start date</string>
+    <string name="task_start_time">Start time</string>
+    <string name="task_due_date">Due date</string>
+    <string name="task_due_time">Due time</string>
+</resources>

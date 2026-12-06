@@ -38,6 +38,9 @@ fun MoreScreen(
     onWorkflow: () -> Unit,
     onAbout: () -> Unit,
     onPlanned: (PlannedFeature) -> Unit,
+    onPlanner: () -> Unit,
+    onAssistant: () -> Unit,
+    onWidgets: () -> Unit,
 ) {
     ScreenContent {
         Panel {
@@ -45,10 +48,9 @@ fun MoreScreen(
             SettingsRow(stringResource(R.string.settings_about), icon = R.drawable.ic_info, onClick = onAbout)
         }
         SettingsGroup(stringResource(R.string.settings_tools)) {
-            PlannedRows(
-                listOf(PlannedFeature.ASSIGNMENTS, PlannedFeature.EXAMS, PlannedFeature.WIDGET, PlannedFeature.SUMMARIES),
-                R.drawable.ic_calendar, onPlanned,
-            )
+            SettingsRow(stringResource(R.string.academic_planner), icon = R.drawable.ic_assignment, onClick = onPlanner)
+            SettingsRow(stringResource(R.string.unimate_assistant), icon = R.drawable.ic_unimate_brand, onClick = onAssistant)
+            SettingsRow(stringResource(R.string.home_widgets), icon = R.drawable.ic_home, onClick = onWidgets)
         }
         SettingsGroup(stringResource(R.string.settings_data)) {
             PlannedRows(listOf(PlannedFeature.BACKUP, PlannedFeature.EXPORTS), R.drawable.ic_file, onPlanned)

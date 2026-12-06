@@ -34,6 +34,8 @@ import kotlinx.coroutines.launch
 data class ReminderUi(val engine: ReminderEngine, val platform: AndroidReminders, val permissionRevision: Int)
 data class ReminderLink(val today: Boolean, val occurrenceId: String?, val nonce: Long,
     val subject: com.unimate.app.domain.analytics.SubjectKey? = null,
+    val reports: Boolean = false,
+    val lecture: String? = null,
 )
 
 internal fun displayReminderTime(epoch: Long): String =

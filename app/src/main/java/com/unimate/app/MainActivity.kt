@@ -80,8 +80,10 @@ class MainActivity : ComponentActivity() {
         val term = intent.getLongExtra(ReportSemester, 0)
         val module = intent.getLongExtra(ReportModule, 0)
         val report = if (intent.action == OpenReport && term > 0 && module > 0) SubjectKey(term,module) else null
+        val widget = intent.data?.scheme == "unimate" && intent.data?.host == "widget"
         reminderLink = ReminderLink(intent.action == OpenToday, intent.getStringExtra(ReminderKey)?.take(256),
-            android.os.SystemClock.elapsedRealtimeNanos(), report)
+            android.os.SystemClock.elapsedRealtimeNanos(), report, reports = intent.action == OpenReport && widget,
+            lecture = intent.getStringExtra("widgetLecture")?.take(256)?.takeIf { widget && intent.action == OpenToday })
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -127,6 +129,7 @@ class MainActivity : ComponentActivity() {
             UniMateTheme(darkTheme) {
                 UniMateNavHost(
                     home = home,
+                    productivity = app,
                     attendance = attendanceViewModel,
                     analytics = analyticsViewModel,
                     reminders = ReminderUi(app.reminderEngine, app.androidReminders, permissionRevision),

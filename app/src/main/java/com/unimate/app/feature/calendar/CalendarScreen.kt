@@ -196,7 +196,7 @@ internal fun AdvancedCalendarScreen(
                         }
                     }
                     items(filtered, key = { it.id }) { event ->
-                        val occurrence = EventOccurrence(event, event.details.startDate)
+                        val occurrence = EventOccurrence(event, if (event.task != null) event.details.endDate else event.details.startDate)
                         EventCard(occurrence, { onOpen(occurrence) }, attendance = attendance[occurrence.event.id], rescheduled = occurrence.event.id in rescheduled)
                     }
                 }

@@ -24,10 +24,11 @@ data class HolidayCatalogEntity(
 @Entity(
     tableName = "calendar_events",
     foreignKeys = [
+        ForeignKey(entity = ModuleEntity::class, parentColumns = ["moduleId"], childColumns = ["taskModuleId"], onDelete = ForeignKey.SET_NULL),
         ForeignKey(entity = SemesterEntity::class, parentColumns = ["id"], childColumns = ["semesterId"], onDelete = ForeignKey.SET_NULL),
         ForeignKey(entity = HolidayCatalogEntity::class, parentColumns = ["key"], childColumns = ["catalogKey"], onDelete = ForeignKey.CASCADE),
     ],
-    indices = [Index("semesterId"), Index("catalogKey"), Index(value = ["startDay", "lastDay"])],
+    indices = [Index("semesterId"), Index("catalogKey"), Index(value = ["startDay", "lastDay"]), Index("taskModuleId"), Index("taskStatus", "endDay")],
 )
 data class CalendarEventEntity(
     @PrimaryKey val id: String,
@@ -50,10 +51,18 @@ data class CalendarEventEntity(
     val catalogKey: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    val taskStatus: String? = null,
+    val taskPriority: String? = null,
+    val taskModuleId: Long? = null,
+    val taskNotes: String? = null,
+    val taskCompletedAt: Long? = null,
+    val taskOffsets: String? = null,
 )
 
 @Dao
 interface CalendarDao {
+    @Query("SELECT * FROM calendar_events WHERE taskStatus IS NOT NULL ORDER BY endDay, endMinute, title")
+    fun observeTasks(): Flow<List<CalendarEventEntity>>
     @Query("SELECT * FROM calendar_events WHERE startDay <= :through AND lastDay >= :from ORDER BY startDay, startMinute, title")
     fun observeWindow(from: Long, through: Long): Flow<List<CalendarEventEntity>>
 

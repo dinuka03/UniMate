@@ -148,10 +148,6 @@
     <string name="settings_language_english">English</string>
     <string name="settings_language_sinhala">Sinhala</string>
     <string name="settings_language_note">English is available now. Sinhala localization is planned.</string>
-    <string name="settings_assignments">Assignment reminders</string>
-    <string name="settings_exams">Exam reminders</string>
-    <string name="settings_widget">Home screen widget</string>
-    <string name="settings_summaries">Smart attendance summaries</string>
     <string name="settings_backup">Backup and restore</string>
     <string name="settings_exports">PDF and CSV export</string>
     <string name="settings_about">About UniMate</string>

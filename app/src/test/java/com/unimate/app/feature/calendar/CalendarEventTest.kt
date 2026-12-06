@@ -110,8 +110,8 @@ class CalendarEventTest {
         val lecture = event(details.copy(title = "Seminar", description = "Applied GEOMETRY", category = EventCategory.LECTURE))
         val other = event(details.copy(title = "Geometry", category = EventCategory.ASSIGNMENT))
         assertEquals(listOf(lecture), filterEvents(listOf(lecture, other), " geometry ", EventCategory.LECTURE))
-        assertEquals(16, EventCategory.entries.size)
-        assertEquals(16, EventCategory.entries.map { it.style.icon }.distinct().size)
+        assertEquals(18, EventCategory.entries.size)
+        assertEquals(EventCategory.entries.size, EventCategory.entries.map { it.style.icon }.distinct().size)
         assertEquals(
             setOf(EventCategory.PUBLIC_HOLIDAY, EventCategory.POYA_DAY, EventCategory.UNIVERSITY_HOLIDAY, EventCategory.SPECIAL_DAY),
             EventCategory.holidayCategories,

@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import com.unimate.app.feature.productivity.observeStudentWidgets
 
 class UniMateApplication : Application() {
     private val database by lazy {
@@ -39,6 +40,14 @@ class UniMateApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         androidReminders.makeChannels()
+        reminderScope.launch {
+            try {
+                observeStudentWidgets()
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                android.util.Log.w("UniMateWidgets", "Widget observation failed", error)
+            }
+        }
         reminderScope.launch {
             try {
                 attendanceRepository.reconcileLegacy()

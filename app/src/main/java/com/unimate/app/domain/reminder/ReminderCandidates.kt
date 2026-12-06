@@ -4,6 +4,7 @@ import com.unimate.app.domain.calendar.CalendarEvent
 import com.unimate.app.domain.calendar.EventCategory
 import com.unimate.app.domain.calendar.EventStatus
 import com.unimate.app.domain.calendar.occurrences
+import com.unimate.app.domain.calendar.due
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -69,14 +70,15 @@ fun agendaCandidates(
     settings: NoticeSettings,
     lectures: List<LectureSlot>,
     events: List<CalendarEvent>,
+    taskZones: Map<Long, ZoneId> = emptyMap(),
     sent: (String) -> Boolean,
 ): List<Candidate> = buildList {
     if (!settings.enabled) return@buildList
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val visibleEvents = events.filter { it.details.status == EventStatus.SCHEDULED }
-    fun addOnce(key: String, kind: ReminderKind, title: String, body: String, at: Long, expires: Long) {
+    fun addOnce(key: String, kind: ReminderKind, title: String, body: String, at: Long, expires: Long, eventZone: ZoneId = zone) {
         if (sent(key) || now >= expires) return
-        val due = deferQuiet(maxOf(at, now), zone, settings)
+        val due = deferQuiet(maxOf(at, now), eventZone, settings)
         if (due < expires) add(Candidate(key, kind, title, body, due))
     }
     for (day in listOf(today, today.plusDays(1))) {
@@ -118,6 +120,20 @@ fun agendaCandidates(
     if (!settings.events) return@buildList
     for (event in visibleEvents) {
         val d = event.details
+        val task = event.task
+        if (task != null) {
+            if (!task.open) continue
+            val eventZone = taskZones[d.semesterId] ?: zone
+            val due = event.due.atZone(eventZone).toInstant().toEpochMilli()
+            for (minutes in task.reminderOffsets.distinct()) {
+                val trigger = due - minutes * MINUTE
+                if (trigger < event.createdAt || trigger > now + 2 * DAY) continue
+                addOnce("event/${event.id}/${event.due.toLocalDate()}/$trigger", ReminderKind.Event,
+                    d.title, "Academic task due ${event.due.toLocalDate()} ${event.due.toLocalTime()}",
+                    trigger, if (minutes == 0) due + 60 * MINUTE else due, eventZone)
+            }
+            continue
+        }
         val offset = d.reminderMinutes?.times(MINUTE) ?: continue
         val start = Instant.ofEpochMilli(now + offset - DAY).atZone(zone).toLocalDate()
         val end = Instant.ofEpochMilli(now + offset + 2 * DAY).atZone(zone).toLocalDate()

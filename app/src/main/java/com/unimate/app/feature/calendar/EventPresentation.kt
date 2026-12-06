@@ -70,6 +70,8 @@ internal enum class CategoryStyle(val label: Int, val icon: Int, val color: Even
     SEMESTER_START(R.string.cal_semester_start, R.drawable.ic_flag, EventColor.GREEN),
     SEMESTER_END(R.string.cal_semester_end, R.drawable.ic_finish, EventColor.GREEN),
     PERSONAL_EVENT(R.string.cal_personal, R.drawable.ic_personal, EventColor.TEAL),
+    PRACTICAL_SUBMISSION(R.string.task_practical, R.drawable.ic_practical_submission, EventColor.BLUE),
+    PRESENTATION(R.string.task_presentation, R.drawable.ic_presentation, EventColor.PURPLE),
     OTHER(R.string.cal_other, R.drawable.ic_dots, EventColor.GRAY),
 }
 
@@ -104,6 +106,7 @@ internal fun localizedTime(value: LocalTime): String =
 @Composable
 internal fun occurrenceTimeLabel(occurrence: EventOccurrence): String {
     val details = occurrence.event.details
+    if (occurrence.event.task != null) return details.endTime?.let { "Due ${localizedTime(it)}" } ?: "Due date"
     if (details.allDay) return stringResource(R.string.cal_all_day)
     return stringResource(
         R.string.cal_event_time,
@@ -145,6 +148,9 @@ internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate
                 if (showDate) SupportingText(occurrenceDateLabel(occurrence))
                 SupportingText(occurrenceTimeLabel(occurrence))
                 if (item.description.isNotBlank()) SupportingText(item.description)
+                occurrence.event.task?.let { task ->
+                    SupportingText(if (task.status == com.unimate.app.domain.calendar.TaskStatus.InProgress) "In progress" else task.status.name)
+                }
                 if (rescheduled && attendance != com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
                     com.unimate.app.ui.components.AttendanceBadge(com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
                 if (attendance != null) com.unimate.app.ui.components.AttendanceBadge(attendance)

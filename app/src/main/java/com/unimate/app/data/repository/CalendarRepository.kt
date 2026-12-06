@@ -4,6 +4,10 @@ import androidx.room.withTransaction
 import com.unimate.app.data.local.CalendarEventEntity
 import com.unimate.app.data.local.HolidayCatalogEntity
 import com.unimate.app.data.local.UniMateDatabase
+import com.unimate.app.domain.calendar.AcademicTask
+import com.unimate.app.domain.calendar.TaskPriority
+import com.unimate.app.domain.calendar.TaskStatus
+import com.unimate.app.domain.calendar.academicTaskCategories
 import com.unimate.app.domain.calendar.CalendarEvent
 import com.unimate.app.domain.calendar.EventCategory
 import com.unimate.app.domain.calendar.EventDetails
@@ -34,19 +38,39 @@ class CalendarRepository(private val database: UniMateDatabase) {
         }
     }
 
-    suspend fun save(details: EventDetails, id: String? = null): String {
+    fun observeTasks() = dao.observeTasks().map { events -> events.map { it.toDomain() } }
+    val taskModules = database.scheduleDao().observeModules()
+
+    suspend fun saveTask(details: EventDetails, task: AcademicTask, id: String? = null): String {
+        require(details.category in academicTaskCategories && task.status != TaskStatus.Overdue)
+        require(details.frequency == RepeatFrequency.NONE)
+        require(task.reminderOffsets.size <= 10 && task.reminderOffsets.all { it in 0..525_600 })
+        return save(details.copy(
+            reminderMinutes = null,
+            status = if (task.status == TaskStatus.Cancelled) EventStatus.CANCELLED else EventStatus.SCHEDULED,
+        ), id, task)
+    }
+
+    suspend fun save(details: EventDetails, id: String? = null): String = save(details, id, null)
+
+    private suspend fun save(details: EventDetails, id: String?, task: AcademicTask?): String {
         val normalized = details.normalized()
         require(normalized.validationError() == null)
         return database.withTransaction {
             val now = System.currentTimeMillis()
+            task?.moduleId?.let {
+                require(database.scheduleDao().moduleById(it)?.semesterId == normalized.semesterId &&
+                    normalized.semesterId != null)
+            }
             if (id == null) {
                 val newId = UUID.randomUUID().toString()
-                dao.insert(normalized.toEntity(newId, now, now))
+                dao.insert(normalized.toEntity(newId, now, now).withTask(task, null, now))
                 newId
             } else {
                 val existing = checkNotNull(dao.event(id))
                 check(existing.catalogKey == null)
-                check(dao.update(normalized.toEntity(id, existing.createdAt, now)) == 1)
+                check((existing.taskStatus == null) == (task == null))
+                check(dao.update(normalized.toEntity(id, existing.createdAt, now).withTask(task, existing, now)) == 1)
                 id
             }
         }
@@ -108,6 +132,16 @@ private fun EventDetails.toEntity(id: String, createdAt: Long, updatedAt: Long, 
         updatedAt = updatedAt,
     )
 
+private fun CalendarEventEntity.withTask(task: AcademicTask?, previous: CalendarEventEntity?, now: Long) =
+    if (task == null) this else copy(
+        taskStatus = task.status.name,
+        taskPriority = task.priority.name,
+        taskModuleId = task.moduleId,
+        taskNotes = task.notes.trim(),
+        taskCompletedAt = if (task.status == TaskStatus.Completed) previous?.taskCompletedAt ?: now else null,
+        taskOffsets = task.reminderOffsets.distinct().sorted().joinToString(","),
+    )
+
 private fun CalendarEventEntity.toDomain() = CalendarEvent(
     id = id,
     details = EventDetails(
@@ -130,4 +164,9 @@ private fun CalendarEventEntity.toDomain() = CalendarEvent(
     catalogKey = catalogKey,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    task = taskStatus?.let {
+        AcademicTask(TaskStatus.valueOf(it), TaskPriority.valueOf(requireNotNull(taskPriority)),
+            taskModuleId, taskNotes.orEmpty(), taskCompletedAt,
+            taskOffsets.orEmpty().split(',').mapNotNull(String::toIntOrNull))
+    },
 )

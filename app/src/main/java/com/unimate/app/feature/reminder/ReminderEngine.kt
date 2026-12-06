@@ -44,6 +44,7 @@ internal interface ReminderPlatform {
 private data class Agenda(val semester: SemesterEntity?, val lectures: List<LectureOccurrence>)
 private data class Snapshot(val agenda: Agenda, val events: List<CalendarEvent>, val settings: NoticeSettings,
     val analytics: AnalyticsSettings?,
+    val semesters: List<SemesterEntity>,
 )
 data class ReminderOverview(val queue: List<Candidate> = emptyList(), val next: Long? = null)
 
@@ -68,7 +69,7 @@ class ReminderEngine internal constructor(
         if (semester == null) flowOf(Agenda(null, emptyList()))
         else schedule.schedule(semester.id).mapAgenda(semester)
     }
-    private val snapshots = combine(agenda, calendar.observeSaved(), settings, analytics, ::Snapshot)
+    private val snapshots = combine(agenda, calendar.observeSaved(), settings, analytics, schedule.semesters, ::Snapshot)
 
     suspend fun observe() = combine(snapshots, dao.observeResponses()) { snapshot, _ -> snapshot }.collect { snapshot ->
         lock.withLock { reconcile(snapshot, deliver = false) }
@@ -208,7 +209,7 @@ class ReminderEngine internal constructor(
                 Cadence(row?.attempts ?: 0, row?.lastAttempt, row?.snoozedUntil)
             }
         }
-        val events = snapshot.events.filter { it.details.semesterId == null || it.details.semesterId == snapshot.agenda.semester?.id }
+        val events = snapshot.events.filter { it.task != null || it.details.semesterId == null || it.details.semesterId == snapshot.agenda.semester?.id }
         val summaries = agendaCandidates(now, zone, snapshot.settings,
             slots.mapNotNull { slot ->
                 val answer = responses[slot.id]
@@ -216,7 +217,7 @@ class ReminderEngine internal constructor(
                     ?.takeIf { it in setOf("yes", "no") }
                 if (slot.id in cancelledIds && !slot.cancelled) null
                 else slot.copy(attendance = actual, cancelled = slot.cancelled && actual == null)
-            }, events) { key -> deliveries[key]?.attempts?.let { it > 0 } == true }
+            }, events, snapshot.semesters.associate { it.id to zone(it) }) { key -> deliveries[key]?.attempts?.let { it > 0 } == true }
         val alerts = snapshot.analytics?.takeIf { it.warnings && snapshot.settings.enabled }?.let {
             riskCandidates(snapshot, slots, responses, deliveries.values, it, now, zone)
         }.orEmpty()
