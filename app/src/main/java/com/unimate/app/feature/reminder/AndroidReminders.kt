@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.unimate.app.MainActivity
 import com.unimate.app.R
 import com.unimate.app.UniMateApplication
+import com.unimate.app.feature.settings.localized
 import com.unimate.app.domain.reminder.Candidate
 import com.unimate.app.domain.reminder.Question
 import com.unimate.app.domain.reminder.ReminderKind
@@ -70,6 +71,11 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
 
     fun invalidate() { scheduled = null }
 
+    fun clearAfterRestore() {
+        schedule(null)
+        notifications.cancelAll()
+    }
+
     private fun alarm(identity: String): PendingIntent = PendingIntent.getBroadcast(context, 0,
         Intent(context, ReminderReceiver::class.java).setAction(AlarmAction).setData(uri(identity)),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -111,14 +117,19 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
             candidate.kind == ReminderKind.Attendance -> "attendance"
             else -> "lectures"
         }
+        val app = context.applicationContext as? UniMateApplication
+        val locked = app?.appLock?.enabled == true
+        val privateText = locked || app?.privateNotificationText == true
+        val language = context.localized(app?.languageOverride)
+        val generic = language.getString(R.string.private_reminder)
         val grouped = candidate.lecture != null
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(candidate.question?.prompt ?: candidate.title)
-            .setContentText(if (candidate.question == null) candidate.body.lineSequence().first() else candidate.title)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("${candidate.title}\n${candidate.body}"))
+            .setContentTitle(if (privateText) generic else candidate.question?.prompt ?: candidate.title)
+            .setContentText(if (privateText) language.getString(R.string.open_unimate) else if (candidate.question == null) candidate.body.lineSequence().first() else candidate.title)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(if (privateText) generic else "${candidate.title}\n${candidate.body}"))
             .setContentIntent(open(candidate)).setAutoCancel(true).setSilent(silent)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(if (privateText) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
         if (grouped) {
             builder.setGroup(Group).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             val labels = when (candidate.question) {
@@ -128,12 +139,12 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
                 Question.Actual -> "Yes, I attended" to "No, I did not attend"
                 else -> null
             }
-            if (labels == null) builder.addAction(0, "Open confirmation", open(candidate))
+            if (privateText || labels == null) builder.addAction(0, "Open confirmation", open(candidate))
             else {
                 builder.addAction(0, labels.first, reply(candidate, Reply.Yes, attempt))
                 builder.addAction(0, labels.second, reply(candidate, Reply.No, attempt))
             }
-            builder.addAction(0, "Remind later", reply(candidate, Reply.Snooze, attempt))
+            if (!privateText) builder.addAction(0, "Remind later", reply(candidate, Reply.Snooze, attempt))
         } else if (candidate.reportSubject != null) {
             builder.addAction(0, "Open subject report", open(candidate))
         } else if (candidate.kind in summaryKinds) {
@@ -186,8 +197,10 @@ class ReminderReceiver : BroadcastReceiver() {
         val pending = goAsync()
         app.reminderScope.launch {
             try {
+                app.awaitRecovery()
                 when (intent.action) {
                     ReplyAction -> {
+                        if (app.appLock.enabled || app.privateNotificationText) return@launch
                         val key = intent.getStringExtra(ReminderKey) ?: return@launch
                         val reply = Reply.entries.firstOrNull { it.name == intent.getStringExtra("reply") }
                         if (reply in setOf(Reply.Yes, Reply.No, Reply.Snooze)) {

@@ -15,6 +15,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import com.unimate.app.feature.settings.appLanguage
+import com.unimate.app.data.local.userPreferences
+import com.unimate.app.feature.security.hideNotificationDetails
 import com.unimate.app.feature.productivity.observeStudentWidgets
 
 class UniMateApplication : Application() {
@@ -24,6 +29,15 @@ class UniMateApplication : Application() {
             .build()
     }
 
+    val recoveryReady = MutableStateFlow<Boolean?>(null)
+    @Volatile var languageOverride: String? = null
+        private set
+    suspend fun awaitRecovery() { check(recoveryReady.first { it != null } == true) }
+    val appLock by lazy { com.unimate.app.feature.security.AppLock(this) }
+    val backupScheduleFailed = MutableStateFlow(false)
+    @Volatile var privateNotificationText = true
+        private set
+    val backups by lazy { com.unimate.app.feature.transfer.BackupRepository(this, database) }
     val scheduleRepository by lazy { com.unimate.app.data.repository.ScheduleRepository(database,calendarRepository) }
     val analyticsPreferences by lazy { com.unimate.app.data.repository.AnalyticsPreferences(this) }
     val attendanceRepository by lazy { com.unimate.app.data.repository.AttendanceRepository(database, scheduleRepository) }
@@ -41,7 +55,20 @@ class UniMateApplication : Application() {
         super.onCreate()
         androidReminders.makeChannels()
         reminderScope.launch {
+            try { backups.recoverInterruptedRestore(); recoveryReady.value = true }
+            catch (error: Exception) {
+                if (error is CancellationException) throw error
+                recoveryReady.value = false
+            }
+        }
+        reminderScope.launch { userPreferences.data.collect {
+            privateNotificationText = it[hideNotificationDetails] == true
+            languageOverride = it[appLanguage]
+        } }
+        reminderScope.launch { com.unimate.app.feature.transfer.observeBackupSchedule(this@UniMateApplication) }
+        reminderScope.launch {
             try {
+                awaitRecovery()
                 observeStudentWidgets()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -50,6 +77,7 @@ class UniMateApplication : Application() {
         }
         reminderScope.launch {
             try {
+                awaitRecovery()
                 attendanceRepository.reconcileLegacy()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -58,6 +86,7 @@ class UniMateApplication : Application() {
         }
         reminderScope.launch {
             try {
+                awaitRecovery()
                 reminderEngine.observe()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error

@@ -14,6 +14,10 @@ import android.widget.RemoteViews
 import com.unimate.app.MainActivity
 import com.unimate.app.R
 import com.unimate.app.UniMateApplication
+import com.unimate.app.data.local.userPreferences
+import com.unimate.app.feature.security.hideWidgetDetails
+import com.unimate.app.feature.settings.appLanguage
+import com.unimate.app.feature.settings.localized
 import com.unimate.app.domain.ThemeMode
 import com.unimate.app.domain.analytics.forecast
 import com.unimate.app.domain.analytics.risk
@@ -123,9 +127,11 @@ abstract class StudentWidgetProvider(private val kind: StudentWidget) : AppWidge
         app.reminderScope.launch {
             try {
                 withTimeoutOrNull(8_000) {
+                    app.awaitRecovery()
                     val snapshot = app.studentSnapshots().first()
                     val theme = app.settingsRepository.settings.first().themeMode
-                    updateWidgets(app, kind, ids, snapshot, theme)
+                    val prefs = app.userPreferences.data.first()
+                    updateWidgets(app.localized(prefs[appLanguage]), kind, ids, snapshot, theme, prefs[hideWidgetDetails] == true)
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
@@ -148,19 +154,19 @@ private fun widgetIds(context: Context, kind: StudentWidget) =
 suspend fun UniMateApplication.observeStudentWidgets() {
     widgetPresence.flatMapLatest {
         if (StudentWidget.entries.none { widgetIds(this, it).isNotEmpty() }) emptyFlow()
-        else combine(studentSnapshots(), settingsRepository.settings) { snapshot, preferences ->
-            snapshot to preferences.themeMode
+        else combine(studentSnapshots(), settingsRepository.settings, userPreferences.data) { snapshot, preferences, privacy ->
+            Triple(snapshot, preferences.themeMode, privacy)
         }.debounce(350)
-    }.collect { (snapshot, theme) ->
+    }.collect { (snapshot, theme, privacy) ->
         StudentWidget.entries.forEach { kind ->
-            updateWidgets(this, kind, widgetIds(this, kind), snapshot, theme)
+            updateWidgets(localized(privacy[appLanguage]), kind, widgetIds(this, kind), snapshot, theme, privacy[hideWidgetDetails] == true)
         }
     }
 }
 
 internal fun lectureCapacity(height: Int): Int = ((height - 100) / 37).coerceIn(1, 8)
 
-private fun updateWidgets(context: Context, kind: StudentWidget, ids: IntArray, snapshot: StudentSnapshot, theme: ThemeMode) {
+private fun updateWidgets(context: Context, kind: StudentWidget, ids: IntArray, snapshot: StudentSnapshot, theme: ThemeMode, hidden: Boolean) {
     val manager = AppWidgetManager.getInstance(context)
     val now = System.currentTimeMillis()
     val dark = when (theme) {
@@ -170,10 +176,16 @@ private fun updateWidgets(context: Context, kind: StudentWidget, ids: IntArray, 
     }
     for (id in ids) {
         val options = manager.getAppWidgetOptions(id)
-        val text = widgetText(kind, snapshot, now, lectureCapacity(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)))
+        val text = if (hidden) WidgetText(context.getString(R.string.private_widget), context.getString(R.string.open_unimate))
+            else widgetText(kind, snapshot, now, lectureCapacity(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)))
         val view = RemoteViews(context.packageName, R.layout.student_widget)
         view.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
-        view.setTextViewText(R.id.widget_title, "UniMate · ${kind.title}")
+        val label = when (kind) {
+            StudentWidget.Next -> R.string.widget_next
+            StudentWidget.Today -> R.string.widget_today
+            StudentWidget.Attendance -> R.string.widget_attendance
+        }
+        view.setTextViewText(R.id.widget_title, "UniMate · ${context.getString(label)}")
         view.setTextViewText(R.id.widget_headline, text.headline)
         view.setTextViewText(R.id.widget_body, text.body)
         view.setTextColor(R.id.widget_title, if (dark) 0xFF8DE3AD.toInt() else 0xFF087C45.toInt())

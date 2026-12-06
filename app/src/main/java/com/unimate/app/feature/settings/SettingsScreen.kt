@@ -12,7 +12,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.datastore.preferences.core.edit
+import com.unimate.app.UniMateApplication
+import com.unimate.app.data.local.userPreferences
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -53,7 +59,8 @@ fun MoreScreen(
             SettingsRow(stringResource(R.string.home_widgets), icon = R.drawable.ic_home, onClick = onWidgets)
         }
         SettingsGroup(stringResource(R.string.settings_data)) {
-            PlannedRows(listOf(PlannedFeature.BACKUP, PlannedFeature.EXPORTS), R.drawable.ic_file, onPlanned)
+            SettingsRow(stringResource(R.string.backup_title), icon = R.drawable.ic_file) { onPlanned(PlannedFeature.BACKUP) }
+            SettingsRow(stringResource(R.string.export_title), icon = R.drawable.ic_reports) { onPlanned(PlannedFeature.EXPORTS) }
         }
         SettingsGroup(stringResource(R.string.settings_preview)) {
             SettingsRow(stringResource(R.string.lecture_preview), icon = R.drawable.ic_bell, onClick = onWorkflow)
@@ -72,8 +79,18 @@ fun SettingsScreen(
     onPlanned: (PlannedFeature) -> Unit,
     onNotifications: (() -> Unit)? = null,
     onAttendanceTargets: (() -> Unit)? = null,
+    onPrivacy: () -> Unit = {},
+    onWidgets: () -> Unit = {},
+    onAbout: () -> Unit = {},
 ) {
     ScreenContent {
+        Panel {
+            SettingsRow(stringResource(R.string.privacy_title), icon = R.drawable.ic_settings, onClick = onPrivacy)
+            SettingsRow(stringResource(R.string.backup_title), icon = R.drawable.ic_file) { onPlanned(PlannedFeature.BACKUP) }
+            SettingsRow(stringResource(R.string.export_title), icon = R.drawable.ic_reports) { onPlanned(PlannedFeature.EXPORTS) }
+            SettingsRow(stringResource(R.string.home_widgets), icon = R.drawable.ic_home, onClick = onWidgets)
+            SettingsRow(stringResource(R.string.settings_about), icon = R.drawable.ic_info, onClick = onAbout)
+        }
         SettingsGroup(stringResource(R.string.settings_appearance)) {
             Column(Modifier.selectableGroup()) {
                 ThemeMode.entries.forEach { mode ->
@@ -88,8 +105,7 @@ fun SettingsScreen(
             if (saveFailed) ErrorState(stringResource(R.string.theme_save_failed))
             SectionDivider()
             SettingsRow(
-                stringResource(R.string.settings_language), stringResource(R.string.settings_language_english),
-                R.drawable.ic_settings, onLanguage,
+                stringResource(R.string.settings_language), icon = R.drawable.ic_settings, onClick = onLanguage,
             )
         }
         if (onNotifications == null) NotificationSettingsGroup(onPlanned)
@@ -146,17 +162,19 @@ private fun RadioOption(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun LanguageScreen(onSinhala: () -> Unit) {
+fun LanguageScreen(app: UniMateApplication) {
+    val prefs by app.userPreferences.data.collectAsStateWithLifecycle(null)
+    val scope = rememberCoroutineScope()
     ScreenContent {
-        InfoStrip(stringResource(R.string.settings_language_note))
         Panel {
-            DetailRow(stringResource(R.string.settings_language), stringResource(R.string.settings_language_english))
-            SectionDivider()
-            SettingsRow(
-                stringResource(R.string.settings_language_sinhala), stringResource(R.string.planned),
-                R.drawable.ic_settings, onSinhala,
-            )
+            for ((code, label) in listOf("" to R.string.language_system,
+                "en" to R.string.settings_language_english, "si" to R.string.settings_language_sinhala)) {
+                RadioOption(stringResource(label), prefs?.get(appLanguage).orEmpty() == code) {
+                    scope.launch { app.userPreferences.edit { it[appLanguage] = code } }
+                }
+            }
         }
+        SupportingText(stringResource(R.string.language_coverage))
     }
 }
 
@@ -175,6 +193,7 @@ fun PlannedFeatureScreen(feature: PlannedFeature) {
 
 @Composable
 fun AboutScreen() {
+    val uri = LocalUriHandler.current
     ScreenContent {
         Panel {
             Image(painterResource(R.drawable.ic_unimate_brand), null, Modifier.size(64.dp))
@@ -182,6 +201,10 @@ fun AboutScreen() {
             SupportingText(stringResource(R.string.app_tagline))
             SupportingText(stringResource(R.string.about_version, BuildConfig.VERSION_NAME))
             SupportingText(stringResource(R.string.about_privacy))
+            SupportingText(stringResource(R.string.about_phase8))
+            SettingsRow(stringResource(R.string.about_source), icon = R.drawable.ic_info) {
+                runCatching { uri.openUri("https://github.com/dinuka03/UniMate") }
+            }
         }
     }
 }

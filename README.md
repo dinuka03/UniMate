@@ -174,7 +174,48 @@ Room schema 6 migrates schema 5 by retaining existing Calendar rows and adding n
 4. Ask timetable, deadline, holiday and attendance questions in airplane mode. Check an unknown module or ambiguous forecast, clear chat, and repeat in light and dark appearance.
 5. Repeat the existing lecture availability, outcome and correction workflows. Run connected instrumentation, including the populated Room 5-to-6 test, when a device is attached.
 
-Phase 08 retains local backup and restore, PDF and CSV export, application security work and full localization. Release signing is deferred.
+Phase 08 adds local data transfer, export and application privacy controls. See the settings guide below.
+
+## Phase 08 settings and data transfer
+
+**Backup and restore** is available from Settings and More. Use Save backup to choose a destination in Android’s system document picker. Share backup hands the generated file to the Android share sheet with a temporary read grant. Files you save or share may be accessible to the destination app or provider you choose. UniMate stores the time of the last verified save or completed automatic backup. Create a backup outside app-private storage before uninstalling.
+
+### Backup format and recovery
+
+The `.unimatebackup` format version 1 contains a ZIP with exactly `manifest.json` and `records.json`. The manifest contains the format, app version, Room schema version, UTC creation time in Unix milliseconds, counts per table, SHA-256 of the records payload, and encryption mode. Checksums detect corruption. An unencrypted file can be modified by someone who can also recompute its checksums.
+
+The payload snapshots schema 6 tables inside a Room transaction, including archived semesters, group selections embedded in timetable definitions, versions, occurrences, overrides, attendance and correction history, Calendar including imported holiday records, and Planner tasks. It includes reminder delivery and snooze records for deduplication. Supported appearance, language, targets, onboarding, notification, widget privacy and automatic backup preferences are included. Assistant chat is transient. Source PDFs, secrets, PIN verifiers, system permissions, Android Keystore keys and caches are excluded. Imported holiday tables are included as structured data. The bundled catalog files are excluded.
+
+An optional password wraps the complete ZIP in AES-256-GCM. The envelope starts with ASCII `UNIMATE-ENC1`, then a 16-byte random salt, a 12-byte random nonce, and ciphertext with a 128-bit authentication tag. The complete header is authenticated as associated data. The key uses PBKDF2-HMAC-SHA256 with 600,000 iterations. Passwords are never stored. Forgotten passwords cannot be recovered. Unencrypted backups and reports contain personal data.
+
+To restore, choose a backup, enter its password if applicable, and validate it. Review the creation date and current versus backup counts before confirming replacement. Validation limits input and payload size to 16 MiB each, limits the manifest to 16 KiB, allows only the two named entries, verifies counts and checksum, and performs a staging import into an in-memory Room database to check identifiers, types, dates, duplicates and foreign keys. Format 1 supports schema 6. Earlier local Room versions keep their existing upgrade paths and can make a backup after upgrading. A restore replaces the dataset.
+
+The app writes an app-private recovery backup and a rollback journal before changing the live database. Rows are replaced in one transaction. DataStore preferences are applied afterwards. A failed preference write triggers rollback. If the process dies with a rollback journal present, UniMate restores the pre-operation snapshot before showing academic screens or reconciling reminders. Use Export latest recovery backup to copy that snapshot out of app-private storage. After restore, Room updates active screens and widgets, and UniMate clears old notification and alarm state before reconciling current records. Notification permissions must be granted on the current Android device.
+
+Automatic backups use a persisted periodic Android job with battery and storage constraints. Choose off, daily, weekly, or every 30 days, and retain 1–20 automatic files. Execution depends on Android’s scheduling and device conditions. Automatic and recovery files are unencrypted and live under `noBackupFilesDir/unimate-backups`. Retention applies only to files named by the automatic job. Export the latest automatic or recovery backup to retain it after uninstalling.
+
+### Reports and security
+
+Open Export Reports from Reports or Settings. Choose an active or archived semester, a subject, and full, daily, weekly, monthly, or custom dates. PDF uses Android’s `PdfDocument` with paginated attendance details, chart legends, comparison bars, trends, and optional targets, forecasts and reason sections. Reports are personal records. Forecasts depend on recorded eligible sessions and exclude unconfirmed outcomes. UTF-8 CSV provides attendance records, subject and semester summaries, and Planner tasks. CSV quotes delimiters, quotes and newlines and neutralizes spreadsheet formula-like text. Personal notes and reason categories require explicit selection. PDF headings use English. Sinhala PDF rendering needs device verification.
+
+Application lock is off by default. Enabling it requires a secure Android device credential and a 6–12 digit app PIN. A salted PBKDF2 verifier and failed-attempt throttling stay on the device. Set the app to relock immediately or after 1, 5 or 15 minutes away. Biometric and device credential capabilities depend on Android and enrollment. If you forget the app PIN, authenticate with your device credential and set a replacement PIN in Privacy and Security. The app lock gates screens and obscures recent-app previews. It is access protection for the app, while backup encryption protects a portable file. Notification links and widget links open through the same authentication gate. Lock-enabled notifications use generic text, and stale notification actions are checked again in the receiver. Privacy settings can hide notification and widget details independently.
+
+### Open-source notices
+
+UniMate uses Kotlin, Kotlin coroutines and AndroidX libraries including Compose, Room and DataStore. Upstream license texts and notices are available from their respective projects. [Kotlin license and notices](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) · [Kotlin coroutines license](https://github.com/Kotlin/kotlinx.coroutines/blob/master/LICENSE.txt) · [AndroidX license](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt)
+
+### Language and device verification
+
+English, Sinhala and system language are selectable and persist in DataStore. Sinhala covers navigation, core Calendar and attendance labels, reasons, widget titles, error and privacy controls, and selected Planner, Assistant, backup and export actions. Some timetable, analytics, Planner, notification, export and Assistant text remains English. The Assistant accepts additional Sinhala aliases including “ඊළඟ දේශනය”, “මගේ පැමිණීම”, “ඊළඟ විභාගය”, “අද නිවාඩුද” and “හෙට සිදුවීම්”, along with common transliterations. Supported questions use the same local calculations in either language.
+
+1. On a device with synthetic data, export an unencrypted and encrypted backup. Confirm validation rejects a changed archive or incorrect password. Restore over a populated dataset and compare semester history, Calendar, Planner, corrections, preferences and reminder state.
+2. Interrupt and relaunch during a restore. Verify that a pending rollback journal returns the prior data. Schedule automatic backups, inspect retention, and export a private backup to a user-controlled folder.
+3. Save and share a filtered PDF and CSV. Inspect all PDF pages, header repeats, labels, personal-field settings, and text wrapping. Try spreadsheet formula-like data in a synthetic module title. Run connected Android tests for the encrypted round trip and the native PDF renderer fixture.
+4. Enable app lock and verify PIN, throttling, system credential recovery and supported biometrics. Exercise notification and widget links after each timeout, lock-screen privacy, recent previews, and returning from the file picker. Repeat with Sinhala, English, and large text.
+
+Phase 08 fixtures include a UTF-8 CSV produced by the JVM export test. A sanitized four-page PDF preview exercised the compiled report layout through a desktop graphics adapter. Android-native rendering, Room restore round trips and biometric behavior require connected instrumentation or device verification.
+
+Phase 09 covers broader optimization and full-device verification. Phase 10 covers permanent signing and final distribution.
 
 ## Measure the release APK
 

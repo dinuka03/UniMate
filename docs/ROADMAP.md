@@ -12,8 +12,9 @@ UniMate is an offline-first Android companion for students who want to organize 
 | 05. Attendance workflow | Persist lecture availability and cancellation, attendance intention, actual attendance, absence reasons, and pending records. Add 30-minute and one-hour repeat options. | Cancellation and holiday remain separate from absence. A pending record stays pending until resolved. |
 | 06. Reports and analytics | Add subject, date, and semester history, attendance tables, pie, bar, and line charts, a percentage calculator, targets, and low-attendance warnings. | Reports agree with stored attendance and documented counting rules. |
 | 07. Student productivity | Add three Android home screen widgets, Academic Planner with Calendar and reminder integration, and the offline UniMate Assistant. | Verify active-semester widget data and navigation, task lifecycle and reminders, and local assistant answers. |
-| 08. Backup, exports, security, and localization | Add local backup and restore, PDF and CSV exports, application security, and full localization. | Verify offline backup and export workflows, security controls, and English and Sinhala coverage. |
-| 09–10. Final verification and release | Complete accessibility, reliability, signing, and distribution checks. | Verify representative API levels, upgrades with data, signed artifacts, and the release APK size target. |
+| 08. Settings, backup, exports, privacy, and language | Versioned backups and replacement restore, periodic backup, native PDF and CSV exports, optional app lock, and selectable English and Sinhala resources. | Verify backup recovery, document sharing, lock entry points, and Sinhala coverage. Remaining English production text and Android rendering checks are documented. |
+| 09. Optimization and verification | Profile size, responsiveness, power use, accessibility and reliability across devices. | Verify representative API levels, upgrades with data, and screen sizes. |
+| 10. Final distribution | Permanent signing and distribution verification. | Verify signed artifacts and the release APK size target before publishing. |
 
 ## Phase 07 integration
 
@@ -21,6 +22,13 @@ UniMate is an offline-first Android companion for students who want to organize 
 - Native RemoteViews widgets give access to the next lecture, today’s timetable and semester attendance. They refresh on data and launcher events, with inexact periodic updates and manual refresh.
 - The read-only Assistant uses stored timetable, attendance, Calendar and task data plus the Phase 06 forecast engine. English intent templates and a few Sinhala and transliterated aliases work offline.
 - The [Phase 07 README section](../README.md#phase-07-student-productivity) describes use, supported questions, refresh limitations, migration and device checks. Phase 08 retains backup, restore, PDF and CSV export, security work and full localization.
+
+## Phase 08 integration
+
+- Room remains at schema 6. A transactional logical snapshot avoids copying a live database or WAL. Restore stages the validated rows in Room, saves a recovery archive and rollback journal, and restores the data and supported preferences.
+- Android’s document picker and temporary URI grants handle backup, restore and report sharing. A periodic Android job manages app-private backups and automatic-file retention.
+- The optional application lock uses a salted PIN verifier and Android authentication. Notification actions and recent-app visibility follow the security settings.
+- The [Phase 08 README section](../README.md#phase-08-settings-and-data-transfer) documents the portable format, optional encryption, device verification, export filters and partial Sinhala coverage.
 
 ## Product requirements
 

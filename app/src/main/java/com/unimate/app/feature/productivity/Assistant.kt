@@ -19,15 +19,22 @@ private fun percent(value: Double?) = value?.let { java.text.NumberFormat.getPer
     maximumFractionDigits = 2
 }.format(it / 100) } ?: "Unavailable"
 
-fun answerQuestion(question: String, data: StudentSnapshot, now: Long): AssistantAnswer {
+fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: Boolean = false): AssistantAnswer {
+    fun text(english: String, si: String) = if (sinhala) si else english
     val input = when (val normalized = normalize(question)) {
         "ada lectures monawada", "අද දේශන" -> "lectures today"
         "heta lectures monawada", "හෙට දේශන" -> "lectures tomorrow"
-        "eelanga lecture eka" -> "next lecture"
+        "eelanga lecture eka", "ඊළඟ දේශනය", "මගේ ඊළඟ දේශනය කවදාද" -> "next lecture"
+        "mage attendance eka", "මගේ පැමිණීම", "මගේ පැමිණීම කොපමණද" -> "overall attendance"
+        "eelanga wibhagaya", "ඊළඟ විභාගය", "මගේ ඊළඟ විභාගය කවදාද" -> "next exam"
+        "ada niwadu da", "අද නිවාඩුද" -> "public holiday today"
+        "pamada wada", "ප්‍රමාද වූ කාර්ය" -> "overdue tasks"
+        "heta siduweem", "හෙට සිදුවීම්" -> "events tomorrow"
         else -> normalized
     }
     if (Regex("\\b(delete|cancel|create|edit|change|mark|add|reschedule|remove|complete)\\b").containsMatchIn(input)) {
-        return AssistantAnswer("UniMate Assistant can look up local records. Use the Planner, Calendar or Records to make changes.")
+        return AssistantAnswer(text("UniMate Assistant can look up local records. Use the Planner, Calendar or Records to make changes.",
+            "UniMate සහායකයා දේශීය වාර්තා කියවයි. වෙනස්කම් සඳහා සැලසුම්කරු, දින දර්ශනය හෝ වාර්තා විවෘත කරන්න."))
     }
     val local = data.localTime(now)
     val today = local.toLocalDate()
@@ -58,7 +65,7 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long): Assistan
         else holidays.firstNotNullOfOrNull { it.occurrences(period.start, period.endInclusive).firstOrNull() }
         return AssistantAnswer(holiday?.let { "${it.date} · ${it.event.details.title}" }
             ?: if (holidays.none { it.details.startDate.year == today.year }) "Public holiday coverage for ${today.year} is unavailable locally."
-            else "No matching public holiday is recorded in the local Calendar.", AssistantLink.Calendar)
+            else text("No matching public holiday is recorded in the local Calendar.", "දින දර්ශනයේ ගැළපෙන රජයේ නිවාඩුවක් සටහන් කර නැත."), AssistantLink.Calendar)
     }
     if ("exam" in input && "overdue" !in input) {
         val exams = availableEvents.filter { event ->
@@ -70,7 +77,7 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long): Assistan
         return AssistantAnswer(exams.take(if ("next" in input) 1 else 6).joinToString("\n") {
             val details = it.details
             "${details.startDate}${details.startTime?.let { time -> " $time" }.orEmpty()} · ${details.title}"
-        }.ifBlank { "No upcoming examinations are recorded for the active semester or unassigned events." },
+        }.ifBlank { text("No upcoming examinations are recorded for the active semester or unassigned events.", "ඉදිරියේ පැවැත්වෙන විභාග කිසිවක් සටහන් කර නැත.") },
             AssistantLink.Planner)
     }
     if ("assignment" in input || "deadline" in input || "overdue" in input) {
@@ -84,14 +91,14 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long): Assistan
         }
         return AssistantAnswer(matching.take(if ("next" in input) 1 else 6).joinToString("\n") {
             "${it.due.toLocalDate()} ${it.due.toLocalTime()} · ${it.details.title}"
-        }.ifBlank { "No matching open academic tasks in the current semester or unassigned tasks." }, AssistantLink.Planner)
+        }.ifBlank { text("No matching open academic tasks in the current semester or unassigned tasks.", "ගැළපෙන විවෘත අධ්‍යයන කාර්ය නැත.") }, AssistantLink.Planner)
     }
     if ("event" in input && ("today" in input || "tomorrow" in input || "this week" in input)) {
         val entries = availableEvents.flatMap { event -> event.occurrences(period.start, period.endInclusive)
             .map { it.date to event.details.title }.toList() } +
             lectures.filter { it.day in period }.map { it.day to it.rule.title.ifBlank { it.rule.code } }
         return AssistantAnswer(entries.sortedBy { it.first }.take(8).joinToString("\n") { "${it.first} · ${it.second}" }
-            .ifBlank { "No matching events in the local Calendar." }, AssistantLink.Calendar)
+            .ifBlank { text("No matching events in the local Calendar.", "දින දර්ශනයේ ගැළපෙන සිදුවීම් නැත.") }, AssistantLink.Calendar)
     }
     val projection = "can i miss" in input || "reach" in input || "can i still" in input ||
         "can i achieve" in input || ("miss" in input && ("remaining" in input || "more" in input))
@@ -151,19 +158,23 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long): Assistan
         val totals = selected?.summary?.counts ?: summarize(rows.filter { it.day in period ||
             listOf("today", "tomorrow", "this week").none(input::contains) }, now).counts
         if (selected == null && ("module" in input || "subject" in input || "for " in input)) return choices()
-        return AssistantAnswer("${selected?.label ?: data.active.name}\nConfirmed attendance · ${percent(totals.percentage)}\n" +
-            "${totals.attended} attended · ${totals.absent} absent · ${totals.pending} pending confirmations", attendanceLink)
+        val rate = totals.percentage?.let { percent(it) } ?: text("Unavailable", "ලබා ගත නොහැක")
+        val heading = text("Confirmed attendance", "තහවුරු කළ පැමිණීම")
+        val counts = text("${totals.attended} attended · ${totals.absent} absent · ${totals.pending} pending confirmations",
+            "පැමිණි ${totals.attended} · නොපැමිණි ${totals.absent} · තහවුරු කිරීමට ${totals.pending}")
+        return AssistantAnswer("${selected?.label ?: data.active.name}\n$heading · $rate\n$counts", attendanceLink)
     }
     if ("lecture" in input || "timetable" in input) {
-        if (data.active == null) return AssistantAnswer("No active semester. Select or import a timetable first.", timetableLink)
-        if (data.lectures.none { it.row.semesterId == data.active.id }) return AssistantAnswer("The active semester has no imported lectures.", timetableLink)
+        if (data.active == null) return AssistantAnswer(text("No active semester. Select or import a timetable first.", "සක්‍රිය අධ්‍යයන වාරයක් නැත. පළමුව කාලසටහනක් තෝරන්න හෝ ආනයනය කරන්න."), timetableLink)
+        if (data.lectures.none { it.row.semesterId == data.active.id }) return AssistantAnswer(text("The active semester has no imported lectures.", "සක්‍රිය වාරයට ආනයනය කළ දේශන නැත."), timetableLink)
         val matching = if ("next" in input) listOfNotNull(next) else lectures.filter {
             it.day in period && ("online" !in input || it.mode == Delivery.Online)
         }
         return AssistantAnswer(matching.take(8).joinToString("\n") {
             "${it.day} · ${it.start}–${it.end} · ${it.rule.code} ${it.rule.title} · ${it.mode.name}" +
                 it.rule.room.takeIf(String::isNotBlank)?.let { room -> " · $room" }.orEmpty()
-        }.ifBlank { "No matching applicable lectures in the saved timetable." }, timetableLink)
+        }.ifBlank { text("No matching applicable lectures in the saved timetable.", "සුරැකි කාලසටහනේ ගැළපෙන දේශන නැත.") }, timetableLink)
     }
-    return AssistantAnswer("I can answer questions from your saved timetable, attendance, academic tasks and Calendar. Try “What is my next lecture?” or “Which tasks are overdue?”")
+    return AssistantAnswer(text("I can answer questions from your saved timetable, attendance, academic tasks and Calendar. Try “What is my next lecture?” or “Which tasks are overdue?”",
+        "සුරැකි කාලසටහන, පැමිණීම, අධ්‍යයන කාර්ය සහ දින දර්ශනය ගැන අසන්න. උදාහරණයක් ලෙස “ඊළඟ දේශනය” හෝ “ප්‍රමාද වූ කාර්ය” යොදන්න."))
 }

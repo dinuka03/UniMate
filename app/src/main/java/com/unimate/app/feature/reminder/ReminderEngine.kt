@@ -77,6 +77,12 @@ class ReminderEngine internal constructor(
 
     suspend fun refresh(deliver: Boolean = false) = lock.withLock { reconcile(snapshots.first(), deliver) }
 
+    suspend fun restoreData(replace: suspend () -> Unit, clearAndroidState: () -> Unit) = lock.withLock {
+        replace()
+        clearAndroidState()
+        reconcile(snapshots.first(), deliver = false)
+    }
+
     suspend fun respond(key: String, reply: Reply, stamp: Long? = null, reason: Reason? = null,
         note: String = "", snoozeMinutes: Int? = null): Boolean = lock.withLock {
         val snapshot = snapshots.first()

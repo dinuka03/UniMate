@@ -1,6 +1,19 @@
 package com.unimate.app
 
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import com.unimate.app.feature.security.LockScreen
+import com.unimate.app.feature.settings.appLanguage
+import com.unimate.app.feature.settings.localized
+import com.unimate.app.data.local.userPreferences
 import android.content.Intent
 import androidx.compose.runtime.mutableIntStateOf
 import com.unimate.app.feature.reminder.OpenReminders
@@ -21,6 +34,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,11 +105,29 @@ class MainActivity : ComponentActivity() {
         readReminderLink(intent)
     }
 
+    private var locked by mutableStateOf(true)
+
+    override fun onStart() {
+        super.onStart()
+        locked = !app.appLock.onStart()
+        updateScreenProtection()
+    }
+
+    override fun onStop() {
+        app.appLock.onStop()
+        super.onStop()
+    }
+
+    private fun updateScreenProtection() {
+        if (app.appLock.enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     override fun onResume() {
         super.onResume()
         permissionRevision++
         app.reminderScope.launch {
-            try { app.reminderEngine.refresh() }
+            try { app.awaitRecovery(); app.reminderEngine.refresh() }
             catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 android.util.Log.w("UniMateReminders", "Could not refresh reminders", error)
@@ -110,6 +142,13 @@ class MainActivity : ComponentActivity() {
         splashScreen.setKeepOnScreenCondition { settingsViewModel.preferences.value == null }
         enableEdgeToEdge()
         setContent {
+            val recovery by app.recoveryReady.collectAsStateWithLifecycle()
+            if (recovery != true) {
+                if (recovery == false) UniMateTheme(false) {
+                    androidx.compose.material3.Text("UniMate could not complete restore recovery. Your recovery backup is still stored on this device.")
+                }
+                return@setContent
+            }
             val preferences by settingsViewModel.preferences.collectAsStateWithLifecycle()
             val settings = preferences ?: return@setContent
             val home by homeViewModel.uiState.collectAsStateWithLifecycle()
@@ -126,14 +165,34 @@ class MainActivity : ComponentActivity() {
                     navigationBarStyle = SystemBarStyle.auto(0xE6FFFFFF.toInt(), 0x80303030.toInt()) { darkTheme },
                 )
             }
+            val localePrefs by app.userPreferences.data.collectAsStateWithLifecycle(null)
+            val configuration = LocalConfiguration.current
+            val localized = remember(configuration, localePrefs?.get(appLanguage)) {
+                this@MainActivity.localized(localePrefs?.get(appLanguage))
+            }
+            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
             UniMateTheme(darkTheme) {
-                UniMateNavHost(
+                var entered by remember { mutableStateOf(false) }
+                if (!locked) SideEffect { entered = true }
+                Box(Modifier.fillMaxSize()) {
+                    if (entered || !locked) Box(
+                        if (locked) Modifier.clearAndSetSemantics {}.layout { measurable, constraints ->
+                            measurable.measure(constraints)
+                            layout(0, 0) {}
+                        } else Modifier.fillMaxSize(),
+                    ) { UniMateNavHost(
                     home = home,
                     productivity = app,
+                    onLockChanged = {
+                        app.appLock.acceptAuthentication()
+                        updateScreenProtection()
+                        app.androidReminders.clearAfterRestore()
+                        app.reminderScope.launch { app.reminderEngine.refresh() }
+                    },
                     attendance = attendanceViewModel,
                     analytics = analyticsViewModel,
                     reminders = ReminderUi(app.reminderEngine, app.androidReminders, permissionRevision),
-                    reminderLink = reminderLink,
+                    reminderLink = reminderLink.takeUnless { locked },
                     onReminderLinkOpened = { reminderLink = null },
                     schedule = scheduleViewModel,
                     preferences = settings,
@@ -142,7 +201,13 @@ class MainActivity : ComponentActivity() {
                     onThemeChange = { settingsViewModel.setThemeMode(it) },
                     onOnboardingComplete = { settingsViewModel.completeOnboarding() },
                     onHeaderChanged = { showHeader = it },
-                )
+                ) }
+                    if (locked) LockScreen(app.appLock) {
+                        app.appLock.acceptAuthentication()
+                        locked = false
+                    }
+                }
+            }
             }
         }
     }

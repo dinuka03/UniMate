@@ -83,12 +83,12 @@ fun AcademicPlanner(repository: CalendarRepository, terms: List<SemesterEntity>,
                 modules.find { it.moduleId == task.moduleId }?.code.orEmpty()).any { it.contains(search.trim(), true) }
     }
     ScreenContent {
-        Button(onClick = add) { Text("Add Academic Task") }
+        Button(onClick = add) { Text(stringResource(R.string.planner_add_task)) }
         if (tasks != null) {
             Text("${scoped.count { it.task?.status == TaskStatus.Completed }} of ${scoped.size} tasks completed",
                 style = MaterialTheme.typography.titleMedium)
         }
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search tasks") }, singleLine = true)
+        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.planner_search)) }, singleLine = true)
         Choice("View", view, TaskView.entries, { it.label }) { view = it }
         Choice("Semester", term, listOf(null) + terms.map { it.id }, { id -> terms.find { it.id == id }?.name ?: "All" }) {
             term = it
@@ -167,10 +167,10 @@ fun AcademicTaskScreen(repository: CalendarRepository, terms: List<SemesterEntit
             task.completedAt?.let { Text("Completed ${taskNow(terms, event.details.semesterId, Instant.ofEpochMilli(it)).toLocalDate()}") }
         }
         Button(enabled = !busy, onClick = { update(if (task.open) TaskStatus.Completed else TaskStatus.Pending) }) {
-            Text(if (task.open) "Mark completed" else "Reopen task")
+            Text(stringResource(if (task.open) R.string.planner_complete else R.string.planner_reopen))
         }
-        OutlinedButton(enabled = !busy, onClick = { editing = true }) { Text("Edit task") }
-        TextButton(enabled = !busy, onClick = { confirm = true }) { Text("Delete task") }
+        OutlinedButton(enabled = !busy, onClick = { editing = true }) { Text(stringResource(R.string.planner_edit)) }
+        TextButton(enabled = !busy, onClick = { confirm = true }) { Text(stringResource(R.string.planner_delete)) }
         if (failed) Text("Could not update this task.", color = MaterialTheme.colorScheme.error)
     }
     if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete academic task?") },
@@ -262,7 +262,7 @@ private fun TaskEditor(repository: CalendarRepository, terms: List<SemesterEntit
                     } finally { busy = false }
                 }
             }
-        }) { Text("Save task") }
+        }) { Text(stringResource(R.string.planner_save)) }
         if (event != null) TextButton(onClick = done) { Text("Cancel editing") }
     }
 }

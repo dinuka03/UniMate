@@ -14,6 +14,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -35,6 +37,7 @@ private val suggestions = listOf("What is my next lecture?", "What is my overall
 
 @Composable
 fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLink) -> Unit) {
+    val sinhala = LocalConfiguration.current.locales[0].language == "si"
     var question by rememberSaveable { mutableStateOf("") }
     var messages by remember { mutableStateOf<List<Pair<String, AssistantAnswer>>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -48,7 +51,7 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
         scope.launch {
             try {
                 val data = withTimeoutOrNull(5_000) { load() }
-                val answer = data?.let { answerQuestion(query, it, System.currentTimeMillis()) }
+                val answer = data?.let { answerQuestion(query, it, System.currentTimeMillis(), sinhala) }
                     ?: AssistantAnswer("Local records are temporarily unavailable.")
                 messages = (messages + (query to answer)).takeLast(40)
             } catch (error: Exception) {
@@ -64,15 +67,15 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             UniIcon(R.drawable.ic_unimate_brand, Modifier.size(32.dp))
-            Text("Offline", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-            TextButton(enabled = messages.isNotEmpty() && !sending, onClick = { messages = emptyList() }) { Text("Clear chat") }
+            Text(stringResource(R.string.assistant_offline), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+            TextButton(enabled = messages.isNotEmpty() && !sending, onClick = { messages = emptyList() }) { Text(stringResource(R.string.assistant_clear)) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
             verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
             item {
                 if (messages.isEmpty()) Panel {
-                    Text("Hi, I’m UniMate Assistant.", style = MaterialTheme.typography.titleMedium)
-                    Text("Ask about your timetable, attendance, deadlines or Calendar.",
+                    Text(stringResource(R.string.assistant_greeting), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.assistant_prompt),
                         style = MaterialTheme.typography.titleMedium)
                     Column {
                         suggestions.forEach { suggestion ->
@@ -99,9 +102,9 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(question, { question = it.take(300) }, Modifier.weight(1f), singleLine = true,
-                label = { Text("Ask UniMate") }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                label = { Text(stringResource(R.string.assistant_input)) }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send(question) }))
-            Button(enabled = question.isNotBlank() && !sending, onClick = { send(question) }) { Text("Send") }
+            Button(enabled = question.isNotBlank() && !sending, onClick = { send(question) }) { Text(stringResource(R.string.assistant_send)) }
         }
     }
 }

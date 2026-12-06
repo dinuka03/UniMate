@@ -1,0 +1,136 @@
+package com.unimate.app.feature.transfer
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.unimate.app.R
+import androidx.compose.ui.unit.dp
+import com.unimate.app.UniMateApplication
+import com.unimate.app.domain.analytics.ReportFilter
+import com.unimate.app.domain.analytics.SubjectKey
+import com.unimate.app.feature.reports.AnalyticsState
+import com.unimate.app.ui.components.ScreenContent
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+import java.time.DayOfWeek
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pdf by rememberSaveable { mutableStateOf(true) }
+    var kind by rememberSaveable { mutableStateOf(CsvReport.History) }
+    var semester by rememberSaveable { mutableStateOf<Long?>(state.activeSemester) }
+    var subjectTerm by rememberSaveable { mutableStateOf<Long?>(null) }
+    var subjectModule by rememberSaveable { mutableStateOf<Long?>(null) }
+    val subject = subjectTerm?.let { term -> subjectModule?.let { SubjectKey(term, it) } }
+    val today = state.today(semester)
+    var period by rememberSaveable { mutableStateOf("Full semester") }
+    var start by rememberSaveable { mutableStateOf("") }
+    var end by rememberSaveable { mutableStateOf("") }
+    var reasons by rememberSaveable { mutableStateOf(false) }
+    var notes by rememberSaveable { mutableStateOf(false) }
+    var sections by remember { mutableStateOf(ReportSection.entries.toSet()) }
+    var data by remember { mutableStateOf<ByteArray?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    val from = when (period) {
+        "Daily" -> today
+        "Weekly" -> today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        "Monthly" -> today.withDayOfMonth(1)
+        "Custom" -> runCatching { LocalDate.parse(start) }.getOrNull()
+        else -> null
+    }
+    val through = when (period) {
+        "Daily" -> today
+        "Weekly" -> from?.plusDays(6)
+        "Monthly" -> today.with(TemporalAdjusters.lastDayOfMonth())
+        "Custom" -> runCatching { LocalDate.parse(end) }.getOrNull()
+        else -> null
+    }
+    val filter = ReportFilter(semester = semester, subject = subject, from = from, through = through)
+    val valid = filter.valid && (period != "Custom" || from != null && through != null)
+    fun operate(block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        message = ""
+        scope.launch {
+            try { block() }
+            catch (error: Exception) {
+                if (error is CancellationException) throw error
+                message = "Export failed. Check the selected dates and available storage."
+            } finally { busy = false }
+        }
+    }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) data?.let { bytes -> operate { saveDocument(context, uri, bytes); message = "Report saved." } }
+        data = null
+    }
+    fun generate(share: Boolean) = operate {
+        val name = "UniMate-attendance-$today." + if (pdf) "pdf" else "csv"
+        val mime = if (pdf) "application/pdf" else "text/csv"
+        val bytes = withContext(Dispatchers.IO) {
+            if (pdf) reportPdf(state, filter, sections, reasons, notes)
+            else reportCsv(state, filter, kind, reasons,
+                if (kind == CsvReport.Planner) app.calendarRepository.observeTasks().first() else emptyList(), subject?.module, notes)
+        }
+        if (share) shareDocument(context, name, mime, bytes)
+        else { data = bytes; save.launch(name) }
+    }
+    ScreenContent {
+        ExportChoice("Format", if (pdf) "PDF" else "CSV", listOf("PDF", "CSV")) { pdf = it == "PDF" }
+        if (!pdf) ExportChoice("CSV content", kind, CsvReport.entries, { it.title }) { kind = it }
+        ExportChoice("Semester", semester, listOf(null) + state.semesters.map { it.id },
+            { id -> state.semesters.find { it.id == id }?.name ?: "All" }) { semester = it; subjectTerm = null; subjectModule = null }
+        val subjects = state.rows.filter { semester == null || it.subject.semester == semester }.distinctBy { it.subject }
+        ExportChoice("Subject", subject, listOf(null) + subjects.map { it.subject }, { key ->
+            subjects.find { it.subject == key }?.subjectLabel ?: "All subjects"
+        }) { subjectTerm = it?.semester; subjectModule = it?.module }
+        ExportChoice("Dates", period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom")) { period = it }
+        if (period == "Custom") {
+            OutlinedTextField(start, { start = it }, label = { Text("From (YYYY-MM-DD)") }, isError = start.isNotEmpty() && from == null)
+            OutlinedTextField(end, { end = it }, label = { Text("Through (YYYY-MM-DD)") }, isError = end.isNotEmpty() && through == null)
+        }
+        Row { Checkbox(reasons, { reasons = it }); Text(stringResource(R.string.include_reasons), Modifier.padding(top = 12.dp)) }
+        Row { Checkbox(notes, { notes = it }); Text(stringResource(R.string.include_notes), Modifier.padding(top = 12.dp)) }
+        if (pdf) ReportSection.entries.forEach { part ->
+            Row {
+                Checkbox(part in sections, { checked -> sections = if (checked) sections + part else sections - part })
+                Text(part.title, Modifier.padding(top = 12.dp))
+            }
+        }
+        Text("${state.rows.count(filter::matches)} matching attendance records")
+        if (!valid) Text("Enter a valid date range.")
+        val ready = !busy && !state.loading && !state.failed && valid && (!pdf || sections.isNotEmpty())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = ready, onClick = { generate(false) }) { Text(stringResource(R.string.save_report)) }
+            OutlinedButton(enabled = ready, onClick = { generate(true) }) { Text(stringResource(R.string.share_report)) }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message)
+    }
+}
+
+@Composable
+internal fun <T> ExportChoice(label: String, selected: T, choices: List<T>, itemName: (T) -> String = { it.toString() },
+    choose: (T) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) { Text("$label · ${itemName(selected)}") }
+        DropdownMenu(expanded, { expanded = false }) {
+            choices.forEach { value -> DropdownMenuItem(text = { Text(itemName(value)) }, onClick = { choose(value); expanded = false }) }
+        }
+    }
+}

@@ -30,6 +30,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.unimate.app.R
 import com.unimate.app.UniMateApplication
+import com.unimate.app.feature.transfer.BackupScreen
+import com.unimate.app.feature.transfer.ExportScreen
+import com.unimate.app.feature.security.PrivacyScreen
 import kotlinx.coroutines.flow.first
 import com.unimate.app.feature.productivity.*
 import com.unimate.app.data.repository.AppPreferences
@@ -113,6 +116,7 @@ fun UniMateNavHost(
     attendance: AttendanceViewModel? = null,
     analytics: AnalyticsViewModel? = null,
     productivity: UniMateApplication? = null,
+    onLockChanged: () -> Unit = {},
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
     val currentHome by rememberUpdatedState(home)
@@ -163,7 +167,13 @@ fun UniMateNavHost(
     }
     val open: (Destination) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val openTask: (String) -> Unit = { nav.navigate("academic-task/${Uri.encode(it)}") { launchSingleTop = true } }
-    val planned: (PlannedFeature) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
+    val planned: (PlannedFeature) -> Unit = { feature ->
+        when (feature) {
+            PlannedFeature.BACKUP -> open(Destination.BACKUPS)
+            PlannedFeature.EXPORTS -> open(Destination.EXPORT)
+            else -> nav.navigate(feature.route) { launchSingleTop = true }
+        }
+    }
     val lecture: (LectureStep) -> Unit = { nav.navigate(it.route) { launchSingleTop = true } }
     val openImport = { schedule.fresh(); open(Destination.IMPORT) }
     val openDetails: (String) -> Unit = { lectureId=it; open(Destination.LECTURE_DETAILS) }
@@ -231,6 +241,8 @@ fun UniMateNavHost(
                             open(Destination.NOTIFICATION_CENTER)
                         }
                         HeaderAction(R.drawable.ic_settings, R.string.nav_settings) { open(Destination.SETTINGS) }
+                    } else if (destination == Destination.REPORTS) {
+                        HeaderAction(R.drawable.ic_file, R.string.export_title) { open(Destination.EXPORT) }
                     } else if (destination == Destination.CALENDAR) {
                         HeaderAction(R.drawable.ic_search, R.string.cal_search) { calendarTab = CalendarTab.EVENTS }
                         HeaderAction(
@@ -466,6 +478,8 @@ fun UniMateNavHost(
                     { open(Destination.TIMETABLE_MANAGEMENT) }, planned,
                     onNotifications = if (currentReminders != null) {{ open(Destination.NOTIFICATIONS) }} else null,
                     onAttendanceTargets = if (analytics != null) {{ openTool(Destination.ATTENDANCE_TARGETS,null,null) }} else null,
+                    onPrivacy = { open(Destination.PRIVACY) }, onWidgets = { open(Destination.WIDGETS) },
+                    onAbout = { open(Destination.ABOUT) },
                 )
             }
             screen(Destination.NOTIFICATIONS) {
@@ -479,7 +493,10 @@ fun UniMateNavHost(
                     ReminderCenter(ui, reminderOccurrence, openDetails) { open(Destination.NOTIFICATIONS) }
                 }
             }
-            screen(Destination.LANGUAGE) { LanguageScreen { planned(PlannedFeature.SINHALA) } }
+            screen(Destination.LANGUAGE) { productivity?.let { LanguageScreen(it) } }
+            screen(Destination.BACKUPS) { productivity?.let { BackupScreen(it) } }
+            screen(Destination.EXPORT) { productivity?.let { ExportScreen(it, reportState) } }
+            screen(Destination.PRIVACY) { productivity?.let { PrivacyScreen(it, onLockChanged) } }
             screen(Destination.ABOUT) { AboutScreen() }
             screen(Destination.WORKFLOW) {
                 LectureWorkflowScreen({ lecture(LectureStep.AVAILABILITY) }, { lecture(LectureStep.ACTUAL) })

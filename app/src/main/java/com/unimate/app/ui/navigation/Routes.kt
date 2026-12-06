@@ -31,7 +31,10 @@ enum class Destination(@StringRes val label: Int, @DrawableRes val icon: Int? = 
     ABOUT(R.string.settings_about),
     ACADEMIC_PLANNER(R.string.academic_planner),
     ASSISTANT(R.string.unimate_assistant),
-    WIDGETS(R.string.home_widgets);
+    WIDGETS(R.string.home_widgets),
+    BACKUPS(R.string.backup_title),
+    EXPORT(R.string.export_title),
+    PRIVACY(R.string.privacy_title);
 
     val route: String get() = name.lowercase()
 }
