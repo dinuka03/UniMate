@@ -28,7 +28,9 @@ private fun InputStream.limited(limit: Int, check: () -> Unit): ByteArray {
 
 private val reference = Regex("""(\d+)\s+\d+\s+R\b""")
 private fun String.ref(key: String) = Regex("/" + key + """\s+(\d+)\s+\d+\s+R\b""").find(this)?.groupValues?.get(1)?.toIntOrNull()
-private data class PdfObject(val header: String, val data: Int)
+private data class PdfObject(val header: String, val data: Int, val end: Int)
+private val explicitLength = Regex("""/Length\s+(\d+)\b""")
+private val flateOnly = Regex("""/Filter\s*(?:/FlateDecode\b|\[\s*/FlateDecode\s*])""")
 private val latin = Charsets.ISO_8859_1
 
 /** Classic indirect objects and bounded, unfiltered or Flate-compressed vector/text streams. */
@@ -40,29 +42,37 @@ internal class PdfLayout(private val check: () -> Unit) {
         require(!Regex("""/Encrypt\b""").containsMatchIn(file)) { "Encrypted PDFs need manual entry." }
         val objects = mutableMapOf<Int, PdfObject>()
         val start = Regex("""(?m)^[ \t]*(\d+) +\d+ +obj\b""")
-        val streamStart = Regex("""\bstream\r?\n""")
+        val streamStart = Regex("""\bstream(?:\r\n|\n|\r)""")
         var cursor = 0
+        var declarations = 0
         while (true) {
             check()
             val m = start.find(file,cursor) ?: break
             val end = file.indexOf("endobj",m.range.last + 1)
-            require(end >= 0 && objects.size < 10000) { "Unsupported PDF object structure." }
+            require(end >= 0 && ++declarations <= 10_000) { "Unsupported PDF object structure." }
             val body = file.substring(m.range.last + 1,end)
             val stream = streamStart.find(body)
             objects[m.groupValues[1].toInt()] = PdfObject(body.substring(0,stream?.range?.first ?: body.length),
-                stream?.let { m.range.last + 2 + it.range.last } ?: -1)
+                stream?.let { m.range.last + 2 + it.range.last } ?: -1, end)
             cursor = end + 6
         }
         var total = 0
         fun stream(id: Int): String {
             val obj = requireNotNull(objects[id]) { "Missing PDF object." }
-            val length = obj.header.ref("Length")?.let { objects[it]?.header?.trim()?.toIntOrNull() }
-                ?: Regex("""/Length\s+(\d+)""").find(obj.header)?.groupValues?.get(1)?.toIntOrNull()
-            require(length != null && obj.data >= 0 && length in 0..(bytes.size - obj.data)) { "Invalid PDF stream length." }
-            val source = ByteArrayInputStream(bytes,obj.data,length)
+            val linkedLength = obj.header.ref("Length")
+            val length = if (linkedLength != null) objects[linkedLength]?.header?.trim()?.toIntOrNull()
+                else explicitLength.find(obj.header)?.groupValues?.get(1)?.toIntOrNull()
+            require(length != null && obj.data >= 0 && length in 0..(obj.end - obj.data)) { "Invalid PDF stream length." }
+            var boundary = obj.data + length
+            if (file.getOrNull(boundary) == '\r') boundary++
+            if (file.getOrNull(boundary) == '\n') boundary++
+            require(boundary + "endstream".length <= obj.end && file.startsWith("endstream", boundary)) {
+                "Invalid PDF stream boundary."
+            }
+            val source = ByteArrayInputStream(bytes, obj.data, length)
             val decoded = when {
                 "/Filter" !in obj.header -> source
-                Regex("""/Filter\s*(?:\[\s*)?/FlateDecode\s*(?:]|/|>>)""").containsMatchIn(obj.header) -> InflaterInputStream(source)
+                flateOnly.containsMatchIn(obj.header) && "/DecodeParms" !in obj.header -> InflaterInputStream(source)
                 else -> error("Unsupported PDF stream encoding. Use manual entry.")
             }.use { it.limited(minOf(4_000_000,12_000_000-total),check) }
             total += decoded.size
@@ -71,6 +81,8 @@ internal class PdfLayout(private val check: () -> Unit) {
         val pages = objects.values.filter { Regex("""/Type\s*/Page\b""").containsMatchIn(it.header) }
         require(pages.size in 1..24) { "Use a classic PDF with 1 to 24 pages, or enter sessions manually." }
         val maps = mutableMapOf<Int,Map<String,String>>()
+        val widthMaps = mutableMapOf<Int, Map<Int, Double>>()
+        var mappedGlyphs = 0
         return pages.mapIndexed { index, page ->
             progress(index+1,pages.size)
             val resources = page.header.ref("Resources")?.let { objects[it]?.header } ?: page.header
@@ -78,17 +90,29 @@ internal class PdfLayout(private val check: () -> Unit) {
             val widths = mutableMapOf<String,Map<Int,Double>>()
             val fonts = Regex("""/([\w.+-]+)\s+(\d+)\s+\d+\s+R""").findAll(fontDefs).mapNotNull { entry ->
                 val font = objects[entry.groupValues[2].toInt()] ?: return@mapNotNull null
-                val widthData = font.header.ref("W")?.let { objects[it]?.header }.orEmpty()
-                val widthMap = mutableMapOf<Int,Double>()
-                for (m in Regex("""(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)""").findAll(widthData)) {
-                    val lo = m.groupValues[1].toInt()
-                    val hi = m.groupValues[2].toInt()
-                    require(hi-lo in 0..4096 && widthMap.size+hi-lo < 65536)
-                    for (glyph in lo..hi) widthMap[glyph] = m.groupValues[3].toDouble()
+                check()
+                val widthId = font.header.ref("W")
+                if (widthId != null) widths[entry.groupValues[1]] = widthMaps.getOrPut(widthId) {
+                    val widthData = objects[widthId]?.header.orEmpty()
+                    buildMap {
+                        for (m in Regex("""(\d+)\s+(\d+)\s+(\d+(?:\.\d+)?)""").findAll(widthData)) {
+                            check()
+                            val lo = m.groupValues[1].toInt()
+                            val hi = m.groupValues[2].toInt()
+                            require(hi-lo in 0..4096 && size+hi-lo < 65_536)
+                            mappedGlyphs += hi - lo + 1
+                            require(mappedGlyphs <= 262_144) { "Document font data is too complex." }
+                            for (glyph in lo..hi) put(glyph, m.groupValues[3].toDouble())
+                        }
+                    }
                 }
-                widths[entry.groupValues[1]] = widthMap
                 val unicode = font.header.ref("ToUnicode") ?: return@mapNotNull null
-                entry.groupValues[1] to maps.getOrPut(unicode) { unicodeMap(stream(unicode)) }
+                entry.groupValues[1] to maps.getOrPut(unicode) {
+                    unicodeMap(stream(unicode), check).also {
+                        mappedGlyphs += it.size
+                        require(mappedGlyphs <= 262_144) { "Document font data is too complex." }
+                    }
+                }
             }.toMap()
             val contents = Regex("""/Contents\s*(\[[^\]]*]|\d+\s+\d+\s+R)""").find(page.header)?.groupValues?.get(1).orEmpty()
             val graphics = PageGraphics(fonts,widths,check)
@@ -98,15 +122,19 @@ internal class PdfLayout(private val check: () -> Unit) {
     }
 }
 
-private fun unicodeMap(data: String): Map<String,String> {
+private fun unicodeMap(data: String, check: () -> Unit): Map<String,String> {
     val map = mutableMapOf<String,String>()
     fun decode(hex: String) = hex.chunked(4).map { it.toInt(16).toChar() }.joinToString("")
     val hex = "<([0-9a-fA-F]{1,16})>"
     for (block in Regex("""beginbfchar([\s\S]*?)endbfchar""").findAll(data))
-        for (m in Regex("$hex\\s*$hex").findAll(block.groupValues[1]))
+        for (m in Regex("$hex\\s*$hex").findAll(block.groupValues[1])) {
+            check()
+            require(map.size < 65_536) { "Font map too large." }
             map[m.groupValues[1].uppercase()] = decode(m.groupValues[2])
+        }
     for (block in Regex("""beginbfrange([\s\S]*?)endbfrange""").findAll(data))
         for (m in Regex("$hex\\s*$hex\\s*$hex").findAll(block.groupValues[1])) {
+            check()
             val (lo,hi,dest) = m.destructured
             val first = lo.toInt(16)
             val last = hi.toInt(16)

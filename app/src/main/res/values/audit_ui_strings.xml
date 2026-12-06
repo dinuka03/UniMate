@@ -1,0 +1,33 @@
+<resources>
+    <string name="release_ui_semester">Semester</string>
+    <string name="release_ui_cancel">Cancel</string>
+    <string name="release_ui_delete">Delete</string>
+    <string name="release_ui_title">Title</string>
+    <string name="release_ui_description">Description</string>
+    <string name="release_ui_notes">Notes</string>
+    <string name="release_ui_add_session">Add session</string>
+    <string name="release_ui_archive_semester">Archive semester</string>
+    <string name="release_ui_restore_semester">Restore semester</string>
+    <string name="release_ui_loading_tasks">Loading tasks…</string>
+    <string name="release_ui_academic_task_unavailable">Academic task unavailable</string>
+    <string name="release_ui_keep_task">Keep task</string>
+    <string name="release_ui_cancel_editing">Cancel editing</string>
+    <string name="release_ui_delete_academic_task">Delete academic task?</string>
+    <string name="release_ui_add_widget">Add widget</string>
+    <string name="release_ui_format">Format</string>
+    <string name="release_ui_csv_content">CSV content</string>
+    <string name="release_ui_subject">Subject</string>
+    <string name="release_ui_dates">Dates</string>
+    <string name="release_ui_from_yyyy_mm_dd">From (YYYY-MM-DD)</string>
+    <string name="release_ui_through_yyyy_mm_dd">Through (YYYY-MM-DD)</string>
+    <string name="release_ui_enter_a_valid_date_range">Enter a valid date range.</string>
+    <string name="release_ui_replace_current_data">Replace current data?</string>
+    <string name="release_ui_backup_saved">Backup saved.</string>
+    <string name="release_ui_report_saved">Report saved.</string>
+    <string name="release_ui_no_automatic_backup_is_available">No automatic backup is available.</string>
+    <string name="release_ui_no_recovery_backup_is_available">No recovery backup is available.</string>
+    <string name="release_ui_could_not_update_this_task">Could not update this task.</string>
+    <string name="release_ui_operation_failed_check_the_file_password_or_available_s">Operation failed. Check the file, password, or available storage and retry.</string>
+    <string name="release_ui_export_failed_check_the_selected_dates_and_available_st">Export failed. Check the selected dates and available storage.</string>
+    <string name="release_ui_restore_complete_a_recovery_backup_is_stored_on_this_de">Restore complete. A recovery backup is stored on this device.</string>
+</resources>

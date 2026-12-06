@@ -1,0 +1,26 @@
+<resources>
+    <string name="notification_yes_happened">Yes, it took place</string>
+    <string name="notification_no_happened">No, it did not take place</string>
+    <string name="notification_open_confirmation">Open confirmation</string>
+    <string name="notification_open_report">Open subject report</string>
+    <string name="notification_open_today">Open today’s timetable</string>
+    <string name="widget_import">Open UniMate to select or import a timetable.</string>
+    <string name="widget_now">Starts now</string>
+    <string name="widget_minutes">In %1$d min</string>
+    <string name="widget_hours">In %1$d h %2$d min</string>
+    <string name="widget_days">In %1$d d %2$d h</string>
+    <plurals name="widget_more_rows">
+        <item quantity="one">+%1$d more lecture in Timetable</item>
+        <item quantity="other">+%1$d more lectures in Timetable</item>
+    </plurals>
+    <plurals name="widget_pending">
+        <item quantity="one">%1$d pending confirmation</item>
+        <item quantity="other">%1$d pending confirmations</item>
+    </plurals>
+    <string name="widget_totals">Attended: %1$d · Absent: %2$d</string>
+    <string name="widget_target">Target %1$s · %2$s</string>
+    <string name="widget_on_track">On track</string>
+    <string name="widget_near_target">Near target</string>
+    <string name="widget_below_target">Below target</string>
+    <string name="widget_unreachable">Unreachable</string>
+</resources>

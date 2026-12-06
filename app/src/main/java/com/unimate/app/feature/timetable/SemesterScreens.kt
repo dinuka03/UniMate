@@ -1,5 +1,7 @@
 package com.unimate.app.feature.timetable
 
+import com.unimate.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,30 +41,30 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
             SupportingText("${sem.start.orEmpty()} – ${sem.end.orEmpty()} · ${sem.zone.orEmpty()}")
             DateField("View schedule on",date(selected),{selected=it.toString()})
             val day=lectures.filter { it.day.toString()==selected }
-            if(day.isEmpty()) SupportingText("No lectures on this date.")
+            if(day.isEmpty()) SupportingText(stringResource(R.string.qa_no_lectures_on_this_date))
             day.forEach { LectureCard(it.display()) }
-            SectionHeader("Version history")
+            SectionHeader(stringResource(R.string.qa_version_history))
             versions.forEach { v -> Panel {
                 SectionHeader(v.label.ifBlank { "Version ${v.id}" })
                 SupportingText("Effective ${v.effective} · ${v.source.ifBlank { "Manual entry" }}")
                 if(!sem.archived) SecondaryButton("Review this version for future scheduling",{model.edit(sem.id,v.id,openEdit)})
             } }
             ScheduleStatus(model)
-            SecondaryButton("Back to semesters",{viewing=null})
+            SecondaryButton(stringResource(R.string.qa_back_to_semesters),{viewing=null})
         }
     } else ScreenContent {
-        PrimaryButton("Create or import a semester",onImport)
-        if(semesters.isEmpty()) SupportingText("Your semesters will appear here.")
+        PrimaryButton(stringResource(R.string.qa_create_or_import_a_semester),onImport)
+        if(semesters.isEmpty()) SupportingText(stringResource(R.string.qa_your_semesters_will_appear_here))
         semesters.forEach { s -> Panel {
             SectionHeader(s.name)
             SupportingText(listOf(if(s.active) "Active" else if(s.archived) "Archived" else "Available",
                 s.start,s.end).filterNotNull().joinToString(" · "))
-            SecondaryButton("View schedule and versions",{viewing=s.id})
+            SecondaryButton(stringResource(R.string.qa_view_schedule_and_versions),{viewing=s.id})
             if(!s.archived) {
-                if(!s.active) SecondaryButton("Select active semester",{model.run("Switching…"){model.repository.select(s.id)}})
-                SecondaryButton("Edit semester or import revision",{model.edit(s.id,null,openEdit)})
-                SecondaryButton("Archive semester",{archive=s})
-            } else SecondaryButton("Restore semester",{model.run("Restoring…"){model.repository.archive(s.id,false)}})
+                if(!s.active) SecondaryButton(stringResource(R.string.qa_select_active_semester),{model.run("Switching…"){model.repository.select(s.id)}})
+                SecondaryButton(stringResource(R.string.qa_edit_semester_or_import_revision),{model.edit(s.id,null,openEdit)})
+                SecondaryButton(stringResource(R.string.release_ui_archive_semester),{archive=s})
+            } else SecondaryButton(stringResource(R.string.release_ui_restore_semester),{model.run("Restoring…"){model.repository.archive(s.id,false)}})
         } }
         ScheduleStatus(model)
     }
@@ -101,15 +103,15 @@ fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit,
         if(rule.lecturer.isNotBlank()) DetailRow("Lecturers",rule.lecturer)
         if(rule.credits.isNotBlank()) DetailRow("Credits",rule.credits)
         if(LocalDate.parse(entry.row.originalDay)>=LocalDate.now(model.zone())) {
-            if(!editing) SecondaryButton("Change, reschedule or cancel",{editing=true})
+            if(!editing) SecondaryButton(stringResource(R.string.qa_change_reschedule_or_cancel),{editing=true})
             else Panel {
                 DateField("Lecture date",date(day),{day=it.toString()})
                 Field("Start (HH:mm)",start){start=it}
                 Field("End (HH:mm)",end){end=it}
                 SelectionPills(Delivery.entries,mode,{mode=it}) {it.name}
                 Field("Reason or exception note",note){note=it}
-                PrimaryButton("Save scheduled exception",{confirm=false})
-                SecondaryButton("Cancel this occurrence",{confirm=true})
+                PrimaryButton(stringResource(R.string.qa_save_scheduled_exception),{confirm=false})
+                SecondaryButton(stringResource(R.string.qa_cancel_this_occurrence),{confirm=true})
             }
         }
         ScheduleStatus(model)

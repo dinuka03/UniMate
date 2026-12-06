@@ -1,0 +1,26 @@
+<resources>
+    <string name="notification_yes_happened">ඔව්, පැවැත්වුණා</string>
+    <string name="notification_no_happened">නැහැ, පැවැත්වුණේ නැහැ</string>
+    <string name="notification_open_confirmation">තහවුරු කිරීම විවෘත කරන්න</string>
+    <string name="notification_open_report">විෂය වාර්තාව විවෘත කරන්න</string>
+    <string name="notification_open_today">අද කාලසටහන විවෘත කරන්න</string>
+    <string name="widget_import">කාලසටහනක් තෝරා ගැනීමට හෝ ආනයනය කිරීමට UniMate විවෘත කරන්න.</string>
+    <string name="widget_now">දැන් ආරම්භ වේ</string>
+    <string name="widget_minutes">මිනිත්තු %1$dකින්</string>
+    <string name="widget_hours">පැය %1$d මිනිත්තු %2$dකින්</string>
+    <string name="widget_days">දින %1$d පැය %2$dකින්</string>
+    <plurals name="widget_more_rows">
+        <item quantity="one">කාලසටහනේ තවත් %1$dක්</item>
+        <item quantity="other">කාලසටහනේ තවත් %1$dක්</item>
+    </plurals>
+    <plurals name="widget_pending">
+        <item quantity="one">තහවුරු කිරීමට %1$dක්</item>
+        <item quantity="other">තහවුරු කිරීමට %1$dක්</item>
+    </plurals>
+    <string name="widget_totals">පැමිණි: %1$d · නොපැමිණි: %2$d</string>
+    <string name="widget_target">ඉලක්කය %1$s · %2$s</string>
+    <string name="widget_on_track">ඉලක්කය සපුරා ඇත</string>
+    <string name="widget_near_target">ඉලක්කයට ආසන්නයි</string>
+    <string name="widget_below_target">ඉලක්කයට පහළින්</string>
+    <string name="widget_unreachable">ඉලක්කය ළඟා කර ගත නොහැක</string>
+</resources>

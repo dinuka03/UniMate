@@ -29,7 +29,7 @@ internal fun ScheduleStatus(model: ScheduleViewModel) {
     if(model.progress.isNotEmpty()) {
         SupportingText(model.progress)
         LinearProgressIndicator(Modifier.fillMaxWidth())
-        SecondaryButton("Cancel",{model.cancel()})
+        SecondaryButton(stringResource(R.string.release_ui_cancel),{model.cancel()})
     }
 }
 
@@ -44,7 +44,7 @@ fun ImportTimetableScreen(model: ScheduleViewModel,onReview: ()->Unit) {
         SectionHeader(stringResource(R.string.import_heading))
         Panel {
             SupportingText(if(draft.semesterId==null) "Create a semester" else "Updating ${draft.name}")
-            if(draft.semesterId!=null) SecondaryButton("Create a new semester",{model.fresh()})
+            if(draft.semesterId!=null) SecondaryButton(stringResource(R.string.qa_create_a_new_semester),{model.fresh()})
             semesters.filter { !it.archived && it.id!=draft.semesterId }.forEach {
                 SecondaryButton("Update ${it.name}",{model.edit(it.id,null) {}})
             }
@@ -55,7 +55,7 @@ fun ImportTimetableScreen(model: ScheduleViewModel,onReview: ()->Unit) {
                 picker.launch(arrayOf("application/pdf","image/jpeg","image/png"))
             },icon=R.drawable.ic_upload,enabled=model.progress.isEmpty())
             if(draft.source.isNotBlank()) SupportingText("${draft.source} · ${draft.rules.size} sessions")
-            if(model.error.isNotEmpty()) SupportingText("You can still create or correct the timetable manually.")
+            if(model.error.isNotEmpty()) SupportingText(stringResource(R.string.qa_you_can_still_create_or_correct))
         }
         ScheduleStatus(model)
         Panel {
@@ -97,12 +97,12 @@ fun ImportPreviewScreen(model: ScheduleViewModel,onMetadata: ()->Unit,done: ()->
     ScreenContent {
         SectionHeader(draft.name.ifBlank { "Timetable review" })
         SupportingText("${draft.start} – ${draft.end} · ${draft.zone}")
-        SecondaryButton("Edit semester details",onMetadata)
+        SecondaryButton(stringResource(R.string.qa_edit_semester_details),onMetadata)
         draft.warnings.forEach { InfoStrip(it) }
         if(draft.baseVersion!=null) {
             DateField("Changes effective from",date(draft.effective),{model.draft=draft.copy(effective=it.toString())})
             Panel {
-                SectionHeader("Version comparison")
+                SectionHeader(stringResource(R.string.qa_version_comparison))
                 listOf("Added" to changes.added,"Removed" to changes.removed,"Modified" to changes.modified).forEach { (label,rows) ->
                     DetailRow(label,rows.size.toString())
                     rows.forEach { SupportingText("${it.code} · ${DayOfWeek.of(it.weekday)} ${it.start} · ${it.groupName}") }
@@ -110,7 +110,7 @@ fun ImportPreviewScreen(model: ScheduleViewModel,onMetadata: ()->Unit,done: ()->
             }
         }
         if(draft.rules.isNotEmpty()) Panel {
-            SectionHeader("Subjects and groups")
+            SectionHeader(stringResource(R.string.qa_subjects_and_groups))
             SupportingText("Choose subjects, then the groups you attend. Each session can also be selected individually.")
             draft.rules.groupBy { it.code }.forEach { (code,rows) ->
                 val selected=rows.any { it.included }
@@ -134,10 +134,10 @@ fun ImportPreviewScreen(model: ScheduleViewModel,onMetadata: ()->Unit,done: ()->
                 }
                 SupportingText("${DayOfWeek.of(r.weekday)} ${r.start}–${r.end} · ${r.kind} · ${r.mode} · ${r.cycle} ${r.groupName}")
                 if(r.included) r.problem()?.let { ErrorState(it) }
-                SecondaryButton("Edit session",{editing=r.ruleId})
+                SecondaryButton(stringResource(R.string.qa_edit_session),{editing=r.ruleId})
             } }
         }
-        SecondaryButton("Add session",{
+        SecondaryButton(stringResource(R.string.release_ui_add_session),{
             val new=SessionRule()
             changeRules(draft.rules+new)
             editing=new.ruleId
@@ -145,7 +145,7 @@ fun ImportPreviewScreen(model: ScheduleViewModel,onMetadata: ()->Unit,done: ()->
         overlaps.forEach { InfoStrip(it) }
         if(problem!=null) ErrorState(problem)
         ScheduleStatus(model)
-        PrimaryButton("Review and activate",{confirm=true},enabled=problem==null && model.progress.isEmpty())
+        PrimaryButton(stringResource(R.string.qa_review_and_activate),{confirm=true},enabled=problem==null && model.progress.isEmpty())
     }
 }
 
@@ -161,7 +161,7 @@ private fun RuleEditor(initial: SessionRule,save: (SessionRule)->Unit,remove: ()
     androidx.activity.compose.BackHandler(onBack=close)
     if(removing) ConfirmationDialog("Remove draft session?",initial.code,"Remove",{removing=false},remove)
     ScreenContent {
-        SectionHeader("Edit session")
+        SectionHeader(stringResource(R.string.qa_edit_session))
         Panel {
             Field("Module code",r.code){r=r.copy(code=it.trim().uppercase())}
             Field("Module title",r.title){r=r.copy(title=it)}
@@ -179,8 +179,8 @@ private fun RuleEditor(initial: SessionRule,save: (SessionRule)->Unit,remove: ()
             Field("Notes",r.notes){r=r.copy(notes=it)}
         }
         r.problem()?.let { ErrorState(it) }
-        PrimaryButton("Save draft session",{save(r)})
-        SecondaryButton("Remove session",{removing=true})
-        SecondaryButton("Back to review",close)
+        PrimaryButton(stringResource(R.string.qa_save_draft_session),{save(r)})
+        SecondaryButton(stringResource(R.string.qa_remove_session),{removing=true})
+        SecondaryButton(stringResource(R.string.qa_back_to_review),close)
     }
 }

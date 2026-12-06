@@ -78,7 +78,7 @@ fun BackupScreen(app: UniMateApplication) {
             try { block() }
             catch (error: Exception) {
                 if (error is CancellationException) throw error
-                message = "Operation failed. Check the file, password, or available storage and retry."
+                message = context.getString(R.string.release_ui_operation_failed_check_the_file_password_or_available_s)
             } finally { busy = false }
         }
     }
@@ -91,7 +91,7 @@ fun BackupScreen(app: UniMateApplication) {
                 }
                 check(digest == null || digest == checksum(bytes))
                 repo.markSuccess()
-                message = "Backup saved."
+                message = context.getString(R.string.release_ui_backup_saved)
             }
         }
         payload = null
@@ -143,7 +143,7 @@ fun BackupScreen(app: UniMateApplication) {
             }
             OutlinedButton(enabled = !busy, onClick = { operate {
                 val latest = withContext(Dispatchers.IO) { automaticFiles(repo.directory).firstOrNull()?.readBytes() }
-                if (latest == null) message = "No automatic backup is available."
+                if (latest == null) message = context.getString(R.string.release_ui_no_automatic_backup_is_available)
                 else { payload = latest; create.launch(exportName) }
             } }) { Text(stringResource(R.string.export_latest_backup)) }
         }
@@ -154,7 +154,7 @@ fun BackupScreen(app: UniMateApplication) {
                     repo.directory.listFiles().orEmpty().filter { it.name.matches(Regex("recovery-\\d+\\.unimatebackup")) }
                         .maxByOrNull { it.name }?.readBytes()
                 }
-                if (recovery == null) message = "No recovery backup is available."
+                if (recovery == null) message = context.getString(R.string.release_ui_no_recovery_backup_is_available)
                 else { payload = recovery; create.launch("UniMate-recovery-${LocalDate.now()}.unimatebackup") }
             } }) { Text(stringResource(R.string.export_recovery)) }
             Button(enabled = !busy, onClick = { open.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.choose_backup)) }
@@ -182,7 +182,7 @@ fun BackupScreen(app: UniMateApplication) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message)
     }
-    if (confirmed) AlertDialog(onDismissRequest = { confirmed = false }, title = { Text("Replace current data?") },
+    if (confirmed) AlertDialog(onDismissRequest = { confirmed = false }, title = { Text(stringResource(R.string.release_ui_replace_current_data)) },
         text = { Text("UniMate saves a recovery backup first. The selected backup replaces the current dataset.") },
         confirmButton = { TextButton(onClick = {
             confirmed = false
@@ -191,7 +191,7 @@ fun BackupScreen(app: UniMateApplication) {
                 app.reminderEngine.restoreData({ repo.restore(restore) }, app.androidReminders::clearAfterRestore)
                 validated = null
                 selected = null
-                message = "Restore complete. A recovery backup is stored on this device."
+                message = context.getString(R.string.release_ui_restore_complete_a_recovery_backup_is_stored_on_this_de)
             }
         }) { Text(stringResource(R.string.restore_action)) } }, dismissButton = { TextButton(onClick = { confirmed = false }) { Text(stringResource(R.string.transfer_cancel)) } })
 }

@@ -22,3 +22,10 @@ signing.properties
 
 .DS_Store
 Thumbs.db
+
+# Keep student documents and portable backups local.
+/references/*.pdf
+*.unimatebackup
+*.pem
+*.p12
+*.pfx

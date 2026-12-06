@@ -1,5 +1,7 @@
 package com.unimate.app.feature.reports
 
+import com.unimate.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -126,15 +128,15 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                     CalendarChoice("Attendance status", listOf(null)+AttendanceStatus.entries, status, {status=it}) {
                         it?.name?.lowercase()?.replaceFirstChar(Char::uppercase) ?: "All statuses"
                     }
-                    SecondaryButton("Reset filters", {
+                    SecondaryButton(stringResource(R.string.qa_reset_filters), {
                         allTerms=false; semesterPick=null; modulePick=null; period=Period.Semester
                         focusDay=null; customFrom=null; customThrough=null; kind=null; mode=null; status=null
                     })
                 }
                 if (!filter.valid) ErrorState("Choose an end date on or after the start date.")
-                SecondaryButton("Open matching records", {onRecords(ReportLink(filter))}, enabled=filter.valid)
-                SecondaryButton("Smart attendance calculator", {onCalculator(term,subject)})
-                SecondaryButton("Attendance targets and warnings", {onTargets(term,subject)})
+                SecondaryButton(stringResource(R.string.qa_open_matching_records), {onRecords(ReportLink(filter))}, enabled=filter.valid)
+                SecondaryButton(stringResource(R.string.qa_smart_attendance_calculator), {onCalculator(term,subject)})
+                SecondaryButton(stringResource(R.string.qa_attendance_targets_and_warnings), {onTargets(term,subject)})
             }
         }
         val data = output
@@ -144,7 +146,7 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
             ReportTab.Overview -> {
                 item {
                     Panel {
-                        SectionHeader("Confirmed attendance")
+                        SectionHeader(stringResource(R.string.qa_confirmed_attendance))
                         DetailRow("Attendance", percent(data.summary.counts.percentage))
                         DetailRow("Selected target", targetLabel(state.settings.target(term,subject)))
                         DetailRow("Attended / absent", "${data.summary.counts.attended} / ${data.summary.counts.absent}")
@@ -172,7 +174,7 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                 }
                 item {
                     Panel {
-                        SectionHeader("Upcoming attendance risk")
+                        SectionHeader(stringResource(R.string.qa_upcoming_attendance_risk))
                         SupportingText("Forecasts use the selected semester and subject, with future timetable sessions and no historical date, status, type, or delivery filter.")
                         if (data.riskSubjects.none { it.risk == Risk.BelowTarget || it.risk == Risk.Unreachable || it.risk == Risk.NearTarget })
                             SupportingText("No confirmed subject currently needs attention in this scope.")
@@ -181,7 +183,7 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                     }
                 }
                 item {
-                    SectionHeader("Subject comparison")
+                    SectionHeader(stringResource(R.string.qa_subject_comparison))
                     SelectionPills(Sorting.entries, order, {order=it}) { it.name }
                 }
                 val sorted = when (order) {
@@ -205,8 +207,8 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                         DetailRow("Attended / absent", "${item.summary.counts.attended} / ${item.summary.counts.absent}")
                         DetailRow("Pending / cancelled or closed", "${item.summary.counts.pending} / ${item.summary.counts.cancelled}")
                         DetailRow("Remaining in this selection",item.summary.remaining.toString())
-                        if (subject != item.key) SecondaryButton("View subject report", { modulePick=item.key.module; semesterPick=item.key.semester; allTerms=false })
-                        SecondaryButton("Subject records", {onRecords(ReportLink(filter.copy(semester=item.key.semester, subject=item.key)))})
+                        if (subject != item.key) SecondaryButton(stringResource(R.string.qa_view_subject_report), { modulePick=item.key.module; semesterPick=item.key.semester; allTerms=false })
+                        SecondaryButton(stringResource(R.string.qa_subject_records), {onRecords(ReportLink(filter.copy(semester=item.key.semester, subject=item.key)))})
                     }
                 }
             }
@@ -225,7 +227,7 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                         DetailRow(point.start.toString(), percent(if(cumulative) point.cumulative else point.period))
                         val scopedFrom = maxOf(filter.from ?: point.start, if (cumulative) data.points.first().start else point.start)
                         val scopedThrough = minOf(filter.through ?: last, last)
-                        SecondaryButton("Period records", {onRecords(ReportLink(filter.copy(from=scopedFrom,through=scopedThrough)))})
+                        SecondaryButton(stringResource(R.string.qa_period_records), {onRecords(ReportLink(filter.copy(from=scopedFrom,through=scopedThrough)))})
                     }
                 }
             }

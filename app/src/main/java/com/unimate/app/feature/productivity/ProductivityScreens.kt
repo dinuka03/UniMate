@@ -125,8 +125,8 @@ fun ProductivityHome(repository: CalendarRepository, term: Long?, now: LocalDate
         nextAssignment?.let {
             SettingsRow("Next assignment · ${it.details.title}", it.due.toLocalDate().toString(), R.drawable.ic_assignment) { openTask(it.id) }
         }
-        SettingsRow("Academic Planner", tasks?.let { "${open.size} open academic tasks" }, R.drawable.ic_calendar) { showPlanner(TaskView.Open) }
-        SettingsRow("UniMate Assistant", icon = R.drawable.ic_unimate_brand, onClick = assistant)
+        SettingsRow(stringResource(R.string.qa_academic_planner), tasks?.let { "${open.size} open academic tasks" }, R.drawable.ic_calendar) { showPlanner(TaskView.Open) }
+        SettingsRow(stringResource(R.string.qa_unimate_assistant), icon = R.drawable.ic_unimate_brand, onClick = assistant)
     }
 }
 
@@ -136,7 +136,7 @@ fun WidgetsScreen() {
     val manager = remember(context) { AppWidgetManager.getInstance(context) }
     var request by remember { mutableStateOf<String?>(null) }
     ScreenContent {
-        Text("Add a UniMate widget from your launcher’s widget picker or use Add when your launcher supports it.")
+        Text(stringResource(R.string.qa_add_a_unimate_widget_from_your))
         StudentWidget.entries.forEach { kind ->
             Panel {
                 Text(kind.title, style = MaterialTheme.typography.titleLarge)
@@ -149,11 +149,11 @@ fun WidgetsScreen() {
                     OutlinedButton(onClick = {
                         request = if (manager.requestPinAppWidget(ComponentName(context, kind.receiver), null, null))
                             "Confirm placement in your launcher." else "Open your launcher’s widget picker to add this widget."
-                    }) { Text("Add widget") }
+                    }) { Text(stringResource(R.string.release_ui_add_widget)) }
                 }
             }
         }
         request?.let { Text(it) }
-        Text("Tap the refresh icon to request updated information. Automatic updates depend on Android and your launcher.")
+        Text(stringResource(R.string.qa_tap_the_refresh_icon_to_request))
     }
 }

@@ -13,7 +13,7 @@ UniMate is an offline-first Android companion for students who want to organize 
 | 06. Reports and analytics | Add subject, date, and semester history, attendance tables, pie, bar, and line charts, a percentage calculator, targets, and low-attendance warnings. | Reports agree with stored attendance and documented counting rules. |
 | 07. Student productivity | Add three Android home screen widgets, Academic Planner with Calendar and reminder integration, and the offline UniMate Assistant. | Verify active-semester widget data and navigation, task lifecycle and reminders, and local assistant answers. |
 | 08. Settings, backup, exports, privacy, and language | Versioned backups and replacement restore, periodic backup, native PDF and CSV exports, optional app lock, and selectable English and Sinhala resources. | Verify backup recovery, document sharing, lock entry points, and Sinhala coverage. Remaining English production text and Android rendering checks are documented. |
-| 09. Optimization and verification | Profile size, responsiveness, power use, accessibility and reliability across devices. | Verify representative API levels, upgrades with data, and screen sizes. |
+| 09. Release-readiness audit and hardening | Audit repository privacy and runtime behavior. Harden timetable import, backup, notification and PIN handling. Expand Sinhala coverage. | [QA verification](QA-VERIFICATION.md) and [release-readiness checklist](RELEASE-READINESS.md). Production approval is gated on the remaining privacy and acceptance checks. |
 | 10. Final distribution | Permanent signing and distribution verification. | Verify signed artifacts and the release APK size target before publishing. |
 
 ## Phase 07 integration
@@ -29,6 +29,15 @@ UniMate is an offline-first Android companion for students who want to organize 
 - Android’s document picker and temporary URI grants handle backup, restore and report sharing. A periodic Android job manages app-private backups and automatic-file retention.
 - The optional application lock uses a salted PIN verifier and Android authentication. Notification actions and recent-app visibility follow the security settings.
 - The [Phase 08 README section](../README.md#phase-08-settings-and-data-transfer) documents the portable format, optional encryption, device verification, export filters and partial Sinhala coverage.
+
+## Phase 09 release gates
+
+- Track device evidence, build results and pending release acceptance in the [QA report](QA-VERIFICATION.md) and [release checklist](RELEASE-READINESS.md).
+
+- Resolve the outstanding historical timetable exposure under a separately approved remediation. Review all advertised refs and coordinate cleanup of caches, forks, clones and affected local refs where applicable.
+- Complete representative device coverage, particularly reboot and alarms, multi-widget lifecycle, PIN and supported biometrics, accessibility, and remaining Sinhala production strings. See the [privacy audit](PRIVACY-AUDIT.md) and [Sinhala inventory](SINHALA-LOCALIZATION-INVENTORY.md).
+- Phase 10 retains permanent signing and distribution after release readiness is approved.
+- Attendance Signature Tracking belongs to the separately approved Phase 09.1.
 
 ## Product requirements
 

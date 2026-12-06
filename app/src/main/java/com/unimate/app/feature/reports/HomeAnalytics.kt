@@ -1,5 +1,7 @@
 package com.unimate.app.feature.reports
 
+import com.unimate.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.*
 import com.unimate.app.domain.analytics.Risk
 import com.unimate.app.domain.analytics.subjectReports
@@ -22,12 +24,12 @@ fun HomeAnalytics(state: AnalyticsState, open: () -> Unit) {
     }
     val insight = result ?: return
     Panel {
-        SectionHeader("Attendance insights")
+        SectionHeader(stringResource(R.string.qa_attendance_insights))
         DetailRow("Confirmed / personal target", "${percent(insight.percentage)} / ${targetLabel(state.settings.target(term))}")
         DetailRow("Pending / remaining", "${insight.pending} / ${insight.remaining}")
         DetailRow("Subjects below target", insight.riskCount.toString())
         insight.message?.let { SupportingText(it) }
-        SecondaryButton("Open reports", open)
+        SecondaryButton(stringResource(R.string.qa_open_reports), open)
     }
 }
 

@@ -60,7 +60,7 @@ class AnalyticsScreenTest {
         compose.setContent { UniMateTheme(false) { SmartCalculator(state(),1,subject) } }
         compose.onNodeWithText("80%").performScrollTo().assertExists()
         compose.onNodeWithText("Target achievable").performScrollTo().assertExists()
-        compose.onNodeWithText("75%").performScrollTo().performClick()
+        compose.onNode(hasText("75%", substring = false) and hasClickAction()).performScrollTo().performClick()
         compose.onNodeWithText("Yes").performScrollTo().assertExists()
         compose.onNodeWithText("Maximum sessions you can miss").performScrollTo().assertExists()
     }

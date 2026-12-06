@@ -206,7 +206,7 @@ UniMate uses Kotlin, Kotlin coroutines and AndroidX libraries including Compose,
 
 ### Language and device verification
 
-English, Sinhala and system language are selectable and persist in DataStore. Sinhala covers navigation, core Calendar and attendance labels, reasons, widget titles, error and privacy controls, and selected Planner, Assistant, backup and export actions. Some timetable, analytics, Planner, notification, export and Assistant text remains English. The Assistant accepts additional Sinhala aliases including “ඊළඟ දේශනය”, “මගේ පැමිණීම”, “ඊළඟ විභාගය”, “අද නිවාඩුද” and “හෙට සිදුවීම්”, along with common transliterations. Supported questions use the same local calculations in either language.
+English, Sinhala and system language are selectable and persist in DataStore. Sinhala covers navigation, core Calendar and attendance labels, reasons, widget titles, error and privacy controls, and selected Planner, Assistant, backup and export actions. Some dynamic timetable, analytics, Planner, notification and export text remains English. See the [Sinhala localization inventory](docs/SINHALA-LOCALIZATION-INVENTORY.md). The Assistant accepts additional Sinhala aliases including “ඊළඟ දේශනය”, “මගේ පැමිණීම”, “ඊළඟ විභාගය”, “අද නිවාඩුද” and “හෙට සිදුවීම්”, along with common transliterations. Supported questions use the same local calculations in either language.
 
 1. On a device with synthetic data, export an unencrypted and encrypted backup. Confirm validation rejects a changed archive or incorrect password. Restore over a populated dataset and compare semester history, Calendar, Planner, corrections, preferences and reminder state.
 2. Interrupt and relaunch during a restore. Verify that a pending rollback journal returns the prior data. Schedule automatic backups, inspect retention, and export a private backup to a user-controlled folder.
@@ -215,7 +215,7 @@ English, Sinhala and system language are selectable and persist in DataStore. Si
 
 Phase 08 fixtures include a UTF-8 CSV produced by the JVM export test. A sanitized four-page PDF preview exercised the compiled report layout through a desktop graphics adapter. Android-native rendering, Room restore round trips and biometric behavior require connected instrumentation or device verification.
 
-Phase 09 covers broader optimization and full-device verification. Phase 10 covers permanent signing and final distribution.
+Phase 09 audits release readiness, hardens import, backup, PIN and notification behavior, and extends Sinhala support across core workflows. The [QA verification report](docs/QA-VERIFICATION.md) records device evidence and pending checks. See also the [release-readiness checklist](docs/RELEASE-READINESS.md) and [repository privacy audit](docs/PRIVACY-AUDIT.md). Attendance Signature Tracking is scheduled for Phase 09.1. Phase 10 covers permanent signing and final distribution after the blockers are resolved.
 
 ## Measure the release APK
 

@@ -57,7 +57,7 @@ class BackupRepository(private val context: Context, private val database: UniMa
 
     suspend fun validate(bytes: ByteArray, password: CharArray?): ValidatedBackup = withContext(Dispatchers.IO) {
         val (manifest, data) = readArchive(bytes, password)
-        val doc = JSONObject(data.toString(Charsets.UTF_8))
+        val doc = parseBackupObject(data)
         val records = doc.getJSONObject("records")
         val prefs = doc.getJSONObject("preferences")
         require(records.keys().asSequence().toSet() == tables.toSet())
@@ -77,7 +77,7 @@ class BackupRepository(private val context: Context, private val database: UniMa
                 if (restoreJournal.baseFile.exists()) throw failure
                 return@withLock
             }
-            val previous = JSONObject(readArchive(bytes, null).second.toString(Charsets.UTF_8))
+            val previous = parseBackupObject(readArchive(bytes, null).second)
             replace(database, previous.getJSONObject("records"))
             restorePreferences(previous.getJSONObject("preferences"))
             restoreJournal.delete()
@@ -90,8 +90,10 @@ class BackupRepository(private val context: Context, private val database: UniMa
             val recovery = File(directory, "recovery-${System.currentTimeMillis()}.unimatebackup")
             val previousBytes = encode(previous, null)
             writePrivate(recovery, previousBytes)
+            check(recovery.inputStream().use { checksum(it.readBounded()) } == checksum(previousBytes))
             withContext(NonCancellable) {
                 writePrivate(restoreJournal.baseFile, previousBytes)
+                check(restoreJournal.openRead().use { checksum(it.readBounded()) } == checksum(previousBytes))
                 try {
                     replace(database, backup.document.getJSONObject("records"))
                     restorePreferences(backup.document.getJSONObject("preferences"))
@@ -178,7 +180,9 @@ class BackupRepository(private val context: Context, private val database: UniMa
         stringSettings.filter(prefs::has).forEach { require(prefs.get(it) is String) }
         boolSettings.filter(prefs::has).forEach { require(prefs.get(it) is Boolean) }
         listOf("notification_settings", "attendance_analytics", "auto_backup").filter(prefs::has).forEach {
-            JSONObject(prefs.getString(it))
+            val value = prefs.getString(it)
+            requireBoundedJson(value)
+            JSONObject(value)
         }
     }
 

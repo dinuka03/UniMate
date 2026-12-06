@@ -60,7 +60,7 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
         else -> null
     }
     val filter = ReportFilter(semester = semester, subject = subject, from = from, through = through)
-    val valid = filter.valid && (period != "Custom" || from != null && through != null)
+    val valid = filter.valid && (period != "Custom" || from?.year in 1900..2100 && through?.year in 1900..2100)
     fun operate(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -69,12 +69,12 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
             try { block() }
             catch (error: Exception) {
                 if (error is CancellationException) throw error
-                message = "Export failed. Check the selected dates and available storage."
+                message = context.getString(R.string.release_ui_export_failed_check_the_selected_dates_and_available_st)
             } finally { busy = false }
         }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) data?.let { bytes -> operate { saveDocument(context, uri, bytes); message = "Report saved." } }
+        if (uri != null) data?.let { bytes -> operate { saveDocument(context, uri, bytes); message = context.getString(R.string.release_ui_report_saved) } }
         data = null
     }
     fun generate(share: Boolean) = operate {
@@ -89,18 +89,18 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
         else { data = bytes; save.launch(name) }
     }
     ScreenContent {
-        ExportChoice("Format", if (pdf) "PDF" else "CSV", listOf("PDF", "CSV")) { pdf = it == "PDF" }
-        if (!pdf) ExportChoice("CSV content", kind, CsvReport.entries, { it.title }) { kind = it }
-        ExportChoice("Semester", semester, listOf(null) + state.semesters.map { it.id },
+        ExportChoice(stringResource(R.string.release_ui_format), if (pdf) "PDF" else "CSV", listOf("PDF", "CSV")) { pdf = it == "PDF" }
+        if (!pdf) ExportChoice(stringResource(R.string.release_ui_csv_content), kind, CsvReport.entries, { it.title }) { kind = it }
+        ExportChoice(stringResource(R.string.release_ui_semester), semester, listOf(null) + state.semesters.map { it.id },
             { id -> state.semesters.find { it.id == id }?.name ?: "All" }) { semester = it; subjectTerm = null; subjectModule = null }
         val subjects = state.rows.filter { semester == null || it.subject.semester == semester }.distinctBy { it.subject }
-        ExportChoice("Subject", subject, listOf(null) + subjects.map { it.subject }, { key ->
+        ExportChoice(stringResource(R.string.release_ui_subject), subject, listOf(null) + subjects.map { it.subject }, { key ->
             subjects.find { it.subject == key }?.subjectLabel ?: "All subjects"
         }) { subjectTerm = it?.semester; subjectModule = it?.module }
-        ExportChoice("Dates", period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom")) { period = it }
+        ExportChoice(stringResource(R.string.release_ui_dates), period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom")) { period = it }
         if (period == "Custom") {
-            OutlinedTextField(start, { start = it }, label = { Text("From (YYYY-MM-DD)") }, isError = start.isNotEmpty() && from == null)
-            OutlinedTextField(end, { end = it }, label = { Text("Through (YYYY-MM-DD)") }, isError = end.isNotEmpty() && through == null)
+            OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.release_ui_from_yyyy_mm_dd)) }, isError = start.isNotEmpty() && from == null)
+            OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.release_ui_through_yyyy_mm_dd)) }, isError = end.isNotEmpty() && through == null)
         }
         Row { Checkbox(reasons, { reasons = it }); Text(stringResource(R.string.include_reasons), Modifier.padding(top = 12.dp)) }
         Row { Checkbox(notes, { notes = it }); Text(stringResource(R.string.include_notes), Modifier.padding(top = 12.dp)) }
@@ -111,7 +111,7 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
             }
         }
         Text("${state.rows.count(filter::matches)} matching attendance records")
-        if (!valid) Text("Enter a valid date range.")
+        if (!valid) Text(stringResource(R.string.release_ui_enter_a_valid_date_range))
         val ready = !busy && !state.loading && !state.failed && valid && (!pdf || sections.isNotEmpty())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = ready, onClick = { generate(false) }) { Text(stringResource(R.string.save_report)) }

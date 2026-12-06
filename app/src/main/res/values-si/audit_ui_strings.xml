@@ -1,0 +1,33 @@
+<resources>
+    <string name="release_ui_semester">අධ්‍යයන වාරය</string>
+    <string name="release_ui_cancel">අවලංගු කරන්න</string>
+    <string name="release_ui_delete">මකන්න</string>
+    <string name="release_ui_title">මාතෘකාව</string>
+    <string name="release_ui_description">විස්තරය</string>
+    <string name="release_ui_notes">සටහන්</string>
+    <string name="release_ui_add_session">සැසියක් එක් කරන්න</string>
+    <string name="release_ui_archive_semester">අධ්‍යයන වාරය සංරක්ෂණය කරන්න</string>
+    <string name="release_ui_restore_semester">අධ්‍යයන වාරය ප්‍රතිසාධනය කරන්න</string>
+    <string name="release_ui_loading_tasks">කාර්ය පූරණය වෙමින්…</string>
+    <string name="release_ui_academic_task_unavailable">අධ්‍යයන කාර්යය ලබා ගත නොහැක</string>
+    <string name="release_ui_keep_task">කාර්යය තබාගන්න</string>
+    <string name="release_ui_cancel_editing">සංස්කරණය අවලංගු කරන්න</string>
+    <string name="release_ui_delete_academic_task">අධ්‍යයන කාර්යය මකන්නද?</string>
+    <string name="release_ui_add_widget">විජට් එක එක් කරන්න</string>
+    <string name="release_ui_format">ආකෘතිය</string>
+    <string name="release_ui_csv_content">CSV අන්තර්ගතය</string>
+    <string name="release_ui_subject">විෂය</string>
+    <string name="release_ui_dates">දිනයන්</string>
+    <string name="release_ui_from_yyyy_mm_dd">සිට (YYYY-MM-DD)</string>
+    <string name="release_ui_through_yyyy_mm_dd">දක්වා (YYYY-MM-DD)</string>
+    <string name="release_ui_enter_a_valid_date_range">වලංගු දින පරාසයක් ඇතුළත් කරන්න.</string>
+    <string name="release_ui_replace_current_data">වත්මන් දත්ත ප්‍රතිස්ථාපනය කරන්නද?</string>
+    <string name="release_ui_backup_saved">උපස්ථය සුරකින ලදී.</string>
+    <string name="release_ui_report_saved">වාර්තාව සුරකින ලදී.</string>
+    <string name="release_ui_no_automatic_backup_is_available">ස්වයංක්‍රීය උපස්ථයක් නැත.</string>
+    <string name="release_ui_no_recovery_backup_is_available">ප්‍රතිසාධන උපස්ථයක් නැත.</string>
+    <string name="release_ui_could_not_update_this_task">කාර්යය යාවත්කාලීන කළ නොහැක.</string>
+    <string name="release_ui_operation_failed_check_the_file_password_or_available_s">ක්‍රියාව අසාර්ථකයි. ගොනුව, මුරපදය හෝ ගබඩා ඉඩ පරීක්ෂා කර නැවත උත්සාහ කරන්න.</string>
+    <string name="release_ui_export_failed_check_the_selected_dates_and_available_st">නිර්යාතය අසාර්ථකයි. තෝරාගත් දිනයන් සහ ගබඩා ඉඩ පරීක්ෂා කරන්න.</string>
+    <string name="release_ui_restore_complete_a_recovery_backup_is_stored_on_this_de">ප්‍රතිසාධනය සම්පූර්ණයි. ප්‍රතිසාධන උපස්ථයක් මෙම උපාංගයේ සුරකින ලදී.</string>
+</resources>

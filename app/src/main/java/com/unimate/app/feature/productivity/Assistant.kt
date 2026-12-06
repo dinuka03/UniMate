@@ -12,7 +12,7 @@ enum class AssistantLink { Timetable, Reports, Planner, Calendar }
 
 data class AssistantAnswer(val text: String, val link: AssistantLink? = null)
 
-private fun normalize(text: String) = text.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{M}\\p{N}% .]"), " ")
+private fun normalize(text: String) = text.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{M}\\p{N}% .-]"), " ")
     .replace(Regex("\\s+"), " ").trim()
 
 private fun percent(value: Double?) = value?.let { java.text.NumberFormat.getPercentInstance().apply {
@@ -29,6 +29,8 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
         "eelanga wibhagaya", "ඊළඟ විභාගය", "මගේ ඊළඟ විභාගය කවදාද" -> "next exam"
         "ada niwadu da", "අද නිවාඩුද" -> "public holiday today"
         "pamada wada", "ප්‍රමාද වූ කාර්ය" -> "overdue tasks"
+        "ada online deshana", "අද මාර්ගගත දේශන" -> "online lectures today"
+        "pending confirmations keeyada", "තහවුරු කිරීමට කීයක් තිබේද" -> "pending confirmations"
         "heta siduweem", "හෙට සිදුවීම්" -> "events tomorrow"
         else -> normalized
     }
@@ -64,7 +66,7 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
             .minByOrNull { it.date }
         else holidays.firstNotNullOfOrNull { it.occurrences(period.start, period.endInclusive).firstOrNull() }
         return AssistantAnswer(holiday?.let { "${it.date} · ${it.event.details.title}" }
-            ?: if (holidays.none { it.details.startDate.year == today.year }) "Public holiday coverage for ${today.year} is unavailable locally."
+            ?: if (holidays.none { it.details.startDate.year == today.year }) text("Public holiday coverage for ${today.year} is unavailable locally.", "${today.year} සඳහා දේශීය රජයේ නිවාඩු දත්ත නැත.")
             else text("No matching public holiday is recorded in the local Calendar.", "දින දර්ශනයේ ගැළපෙන රජයේ නිවාඩුවක් සටහන් කර නැත."), AssistantLink.Calendar)
     }
     if ("exam" in input && "overdue" !in input) {
@@ -104,8 +106,8 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
         "can i achieve" in input || ("miss" in input && ("remaining" in input || "more" in input))
     val attendance = projection || "attendance" in input || "missed" in input || "confirmation" in input
     if (attendance) {
-        if (data.active == null) return AssistantAnswer("Select an active semester to view its attendance.", attendanceLink)
-        if (rows.isEmpty()) return AssistantAnswer("Attendance records are unavailable for the active semester.", attendanceLink)
+        if (data.active == null) return AssistantAnswer(text("Select an active semester to view its attendance.", "පැමිණීම බැලීමට සක්‍රිය අධ්‍යයන වාරයක් තෝරන්න."), attendanceLink)
+        if (rows.isEmpty()) return AssistantAnswer(text("Attendance records are unavailable for the active semester.", "සක්‍රිය වාරයට පැමිණීමේ වාර්තා නැත."), attendanceLink)
         val moduleMatches = subjects.filter { subject ->
             rows.filter { it.subject == subject.key }.any { row ->
                 listOf(row.code, row.title).map(::normalize).any { name ->
@@ -113,46 +115,50 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
                 }
             }
         }
-        fun choices() = AssistantAnswer("Which module? Include its code or full title.\n" +
+        fun choices() = AssistantAnswer(text("Which module? Include its code or full title.\n", "කුමන විෂයද? විෂය කේතය හෝ සම්පූර්ණ නම ඇතුළත් කරන්න.\n") +
             (moduleMatches.ifEmpty { subjects }).joinToString("\n") { it.label }, attendanceLink)
         if (moduleMatches.size > 1) return choices()
         val selected = moduleMatches.singleOrNull() ?: if ("next lecture" in input && projection) {
             val row = rows.find { it.id == next?.row?.occurrenceId }
-                ?: return AssistantAnswer("No upcoming applicable lecture is recorded.", timetableLink)
+                ?: return AssistantAnswer(text("No upcoming applicable lecture is recorded.", "ගැළපෙන ඉදිරි දේශනයක් සටහන් කර නැත."), timetableLink)
             subjects.find { it.key == row.subject }
         } else null
         if (projection) {
             val subject = selected ?: return choices()
-            val askedTarget = Regex("(\\d+(?:\\.\\d+)?)\\s*%").find(input)?.groupValues?.get(1)?.toDoubleOrNull()
-            if (askedTarget != null && askedTarget !in 0.01..100.0) return AssistantAnswer("Choose a target between 0.01% and 100%.")
+            val askedTarget = Regex("(-?\\d+(?:\\.\\d+)?)\\s*%").find(input)?.groupValues?.get(1)?.toDoubleOrNull()
+            if (askedTarget != null && askedTarget !in 0.01..100.0) return AssistantAnswer(text("Choose a target between 0.01% and 100%.", "0.01% සහ 100% අතර ඉලක්කයක් තෝරන්න."))
             val target = askedTarget?.let { kotlin.math.round(it * 100).toInt() } ?: subject.target
             val counts = subject.summary.counts
             val plan = forecast(counts.attended, counts.absent, subject.summary.remaining, target)
-            if (plan.confirmed == 0L && plan.remaining == 0) return AssistantAnswer("${subject.label} has no usable attendance data.", attendanceLink)
+            if (plan.confirmed == 0L && plan.remaining == 0) return AssistantAnswer(text("${subject.label} has no usable attendance data.", "${subject.label} සඳහා භාවිත කළ හැකි පැමිණීමේ දත්ත නැත."), attendanceLink)
             val missedText = Regex("miss (\\d+|one|two|three|four|five) more").find(input)?.groupValues?.get(1)
-            val missed = missedText?.let { it.toIntOrNull() ?: listOf("one", "two", "three", "four", "five").indexOf(it) + 1 }
+            val missed = missedText?.let { it.toIntOrNull() ?: (listOf("one", "two", "three", "four", "five").indexOf(it) + 1).takeIf { count -> count > 0 } ?: Int.MAX_VALUE }
                 ?: if ("next lecture" in input && "miss" in input) 1 else null
             val scenario = if (missed != null) {
-                if (missed > plan.remaining) "Only ${plan.remaining} eligible lectures remain."
-                else "Missing $missed and attending the rest gives ${percent(plan.projection(plan.remaining - missed, missed))}."
-            } else if (!plan.achievable) "The target is beyond the current timetable forecast."
-            else "Attend at least ${plan.required} of ${plan.remaining} remaining lectures. You can miss up to ${plan.canMiss}."
+                if (missed > plan.remaining) text("Only ${plan.remaining} eligible lectures remain.", "සුදුසු දේශන ${plan.remaining}ක් පමණක් ඉතිරිව ඇත.")
+                else text("Missing $missed and attending the rest gives ${percent(plan.projection(plan.remaining - missed, missed))}.",
+                    "දේශන ${missed}ක් මඟහැර ඉතිරියට සහභාගි වුවහොත් ${percent(plan.projection(plan.remaining - missed, missed))} ලැබේ.")
+            } else if (!plan.achievable) text("The target is beyond the current timetable forecast.", "වත්මන් කාලසටහන අනුව ඉලක්කය ළඟා කර ගත නොහැක.")
+            else text("Attend at least ${plan.required} of ${plan.remaining} remaining lectures. You can miss up to ${plan.canMiss}.",
+                "ඉතිරි දේශන ${plan.remaining}න් අවම වශයෙන් ${plan.required}කට සහභාගි වන්න. මඟහැරිය හැක්කේ ${plan.canMiss}ක් දක්වායි.")
             val decision = if (missed == 1 && "next lecture" in input) {
-                if ((plan.canMiss ?: -1) >= 1) "Yes, if you attend enough remaining lectures. "
-                else "Missing the next lecture would leave the target out of reach on this timetable. "
+                if ((plan.canMiss ?: -1) >= 1) text("Yes, if you attend enough remaining lectures. ", "ඔව්, ඉතිරි දේශන ප්‍රමාණවත් ගණනකට සහභාගි වුවහොත්. ")
+                else text("Missing the next lecture would leave the target out of reach on this timetable. ", "ඊළඟ දේශනය මඟහැරියහොත් මෙම කාලසටහන අනුව ඉලක්කය ළඟා කර ගත නොහැක. ")
             } else ""
-            val reachNow = if ("reach" in input) plan.consecutive?.let { " Consecutive attendances needed to reach the target: $it." }
-                ?: " The current confirmed absences prevent reaching this percentage." else ""
-            return AssistantAnswer("${subject.label} · target ${percent(target / 100.0)}\n$decision$scenario$reachNow\n" +
-                "Based on ${counts.attended} attended, ${counts.absent} absent and ${plan.remaining} eligible future lectures. " +
-                "${counts.pending} pending confirmations are excluded. The forecast depends on the recorded timetable.", attendanceLink)
+            val reachNow = if ("reach" in input) plan.consecutive?.let { text(" Consecutive attendances needed to reach the target: $it.", " ඉලක්කයට අඛණ්ඩව සහභාගි විය යුතු දේශන ගණන $it.") }
+                ?: text(" The current confirmed absences prevent reaching this percentage.", " තහවුරු කළ නොපැමිණීම් නිසා මෙම ප්‍රතිශතයට ළඟා විය නොහැක.") else ""
+            val assumption = text("Based on ${counts.attended} attended, ${counts.absent} absent and ${plan.remaining} eligible future lectures. " +
+                "${counts.pending} pending confirmations are excluded. The forecast depends on the recorded timetable.",
+                "පැමිණි ${counts.attended}, නොපැමිණි ${counts.absent} සහ සුදුසු ඉදිරි දේශන ${plan.remaining}ක් මත පදනම් වේ. " +
+                "තහවුරු නොකළ ${counts.pending}ක් ඇතුළත් නොවේ. ඇස්තමේන්තුව සුරැකි කාලසටහන අනුවයි.")
+            return AssistantAnswer("${subject.label} · ${text("target", "ඉලක්කය")} ${percent(target / 100.0)}\n$decision$scenario$reachNow\n$assumption", attendanceLink)
         }
         if ("lowest" in input || "below" in input) {
             val known = subjects.filter { it.forecast.current != null }
             val matches = if ("lowest" in input) known.sortedBy { it.forecast.current }.take(1)
                 else known.filter { it.forecast.current!! < it.target / 100.0 }
             return AssistantAnswer(matches.joinToString("\n") { "${it.label} · ${percent(it.forecast.current)} (target ${percent(it.target / 100.0)})" }
-                .ifBlank { if (known.isEmpty()) "Confirmed module attendance is unavailable." else "No confirmed module attendance is below its target." },
+                .ifBlank { if (known.isEmpty()) text("Confirmed module attendance is unavailable.", "විෂය අනුව තහවුරු කළ පැමිණීම ලබා ගත නොහැක.") else text("No confirmed module attendance is below its target.", "තහවුරු කළ කිසිදු විෂයක පැමිණීම ඉලක්කයට පහළින් නැත.") },
                 attendanceLink)
         }
         val totals = selected?.summary?.counts ?: summarize(rows.filter { it.day in period ||

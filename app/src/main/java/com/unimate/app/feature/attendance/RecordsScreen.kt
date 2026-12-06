@@ -108,7 +108,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
                 DetailRow("Held confirmed", total.held.toString())
                 reason?.let { SupportingText("${if(it.cancellation) "Cancellation" else "Actual absence"} reason · ${it.code?.label ?: "Unspecified"}") }
                 DetailRow("Cancelled or closed", total.cancelled.toString())
-                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text("Search attendance") }, singleLine = true)
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.qa_search_attendance)) }, singleLine = true)
                 SecondaryButton(stringResource(R.string.records_filters), { filters = !filters }, icon = R.drawable.ic_filter)
                 if (filters) {
                     val terms = records.distinctBy { it.slot.semesterId }
@@ -173,7 +173,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
             }
             items(entries, key = { "history/${it.id}" }) { RecordRow(it, now) { onDetails(it.id) } }
         }
-        if (future.isNotEmpty()) item { SectionHeader("Upcoming scheduled sessions") }
+        if (future.isNotEmpty()) item { SectionHeader(stringResource(R.string.qa_upcoming_scheduled_sessions)) }
         items(future, key = { "upcoming/${it.id}" }) { RecordRow(it, now) { onDetails(it.id) } }
     }
 }
@@ -192,7 +192,7 @@ private fun RecordRow(record: AttendanceRecord, now: Long, open: () -> Unit) {
 @Composable
 private fun DecisionBadges(record: AttendanceRecord, now: Long) {
     val decision = record.decision(now)
-    decision.status?.let { AttendanceBadge(it) } ?: SupportingText("Scheduled")
+    decision.status?.let { AttendanceBadge(it) } ?: SupportingText(stringResource(R.string.qa_scheduled))
     if (record.disposition == Disposition.Rescheduled && decision.status != AttendanceStatus.RESCHEDULED)
         AttendanceBadge(AttendanceStatus.RESCHEDULED)
 }
@@ -267,18 +267,18 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?) {
         if (question != null && correction == null) Panel {
             SectionHeader(question.prompt)
             if (question in setOf(Question.Availability, Question.PastAvailability, Question.Intention, Question.Actual)) {
-                PrimaryButton("Yes", { if (question == Question.Actual) confirm = Reply.Yes else save(Reply.Yes) }, enabled = !busy)
-                SecondaryButton("No", { save(Reply.No) }, enabled = !busy)
+                PrimaryButton(stringResource(R.string.qa_yes), { if (question == Question.Actual) confirm = Reply.Yes else save(Reply.Yes) }, enabled = !busy)
+                SecondaryButton(stringResource(R.string.qa_no), { save(Reply.No) }, enabled = !busy)
             } else {
                 Reasons(question == Question.Cancellation, rawReason, { rawReason = it }, note, { note = it })
-                PrimaryButton("Save reason", {
+                PrimaryButton(stringResource(R.string.qa_save_reason), {
                     if (question == Question.ActualAbsence || question == Question.Cancellation) confirm = Reply.Reason
                     else save(Reply.Reason)
                 }, enabled = !busy && rawReason != null)
             }
         }
         Panel {
-            SectionHeader("Edit record")
+            SectionHeader(stringResource(R.string.qa_edit_record))
             val permitted = actions.filter {
                 when (it) {
                     Correction.Attended, Correction.Absent -> decision.actual != Actual.Pending
@@ -288,18 +288,18 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?) {
                     Correction.Notes -> decision.actual != Actual.Pending || decision.availability == Availability.Cancelled || decision.intention == Intention.Skip
                 }
             }
-            if (permitted.isEmpty()) SupportingText("Complete the current question to add a response.")
+            if (permitted.isEmpty()) SupportingText(stringResource(R.string.qa_complete_the_current_question_to_add))
             SelectionPills<Correction?>(permitted, correction, { correction = it }) { it?.let(::correctionLabel).orEmpty() }
             correction?.let { operation ->
                 val reasonRequired = operation in setOf(Correction.Absent, Correction.Cancel)
                 if (reasonRequired) Reasons(operation == Correction.Cancel, rawReason, {rawReason=it}, note, {note=it})
                 if (operation == Correction.Notes || operation == Correction.Attended) NoteField(note, {note=it})
-                PrimaryButton("Review change", {confirm=Reply.Reason}, enabled=!busy && (!reasonRequired || rawReason!=null))
-                SecondaryButton("Close editor", {correction=null})
+                PrimaryButton(stringResource(R.string.qa_review_change), {confirm=Reply.Reason}, enabled=!busy && (!reasonRequired || rawReason!=null))
+                SecondaryButton(stringResource(R.string.qa_close_editor), {correction=null})
             }
             if (error) ErrorState("The record changed or the response is no longer available. Review the latest state.")
         }
-        if (history.isNotEmpty()) SectionHeader("Response and correction history")
+        if (history.isNotEmpty()) SectionHeader(stringResource(R.string.qa_response_and_correction_history))
         history.forEach { revision ->
             Panel {
                 SectionHeader(revision.source)
@@ -352,5 +352,5 @@ private fun Reasons(cancellation: Boolean, selected: Reason?, select: (Reason?) 
 
 @Composable
 private fun NoteField(note: String, change: (String) -> Unit) {
-    OutlinedTextField(note, { change(it.take(1000)) }, Modifier.fillMaxWidth(), label = {Text("Optional note")})
+    OutlinedTextField(note, { change(it.take(1000)) }, Modifier.fillMaxWidth(), label = {Text(stringResource(R.string.qa_optional_note))})
 }

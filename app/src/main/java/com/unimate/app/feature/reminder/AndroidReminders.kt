@@ -108,7 +108,6 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
 
     override fun post(candidate: Candidate, attempt: Long, repeating: Boolean, silent: Boolean): Boolean {
         if (!allowed()) return false
-        makeChannels()
         val channel = when {
             repeating || candidate.kind == ReminderKind.Pending -> "pending"
             candidate.kind in summaryKinds -> "summaries"
@@ -121,11 +120,21 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
         val locked = app?.appLock?.enabled == true
         val privateText = locked || app?.privateNotificationText == true
         val language = context.localized(app?.languageOverride)
+        makeChannels(language)
         val generic = language.getString(R.string.private_reminder)
+        val questionTitle = when (candidate.question) {
+            Question.Availability, Question.PastAvailability -> R.string.lecture_happening
+            Question.Intention -> R.string.lecture_will_attend
+            Question.Actual -> R.string.lecture_did_attend
+            Question.Cancellation -> R.string.lecture_cancel_question
+            Question.IntendedAbsence -> R.string.lecture_absence_question
+            Question.ActualAbsence -> R.string.lecture_absence_after_question
+            null -> null
+        }
         val grouped = candidate.lecture != null
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if (privateText) generic else candidate.question?.prompt ?: candidate.title)
+            .setContentTitle(if (privateText) generic else questionTitle?.let(language::getString) ?: candidate.title)
             .setContentText(if (privateText) language.getString(R.string.open_unimate) else if (candidate.question == null) candidate.body.lineSequence().first() else candidate.title)
             .setStyle(NotificationCompat.BigTextStyle().bigText(if (privateText) generic else "${candidate.title}\n${candidate.body}"))
             .setContentIntent(open(candidate)).setAutoCancel(true).setSilent(silent)
@@ -133,28 +142,28 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
         if (grouped) {
             builder.setGroup(Group).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             val labels = when (candidate.question) {
-                Question.Availability -> "Yes, it’s on" to "No, it’s not"
-                Question.PastAvailability -> "Yes, it took place" to "No, it did not"
-                Question.Intention -> "Yes, I will attend" to "No, I won’t attend"
-                Question.Actual -> "Yes, I attended" to "No, I did not attend"
+                Question.Availability -> R.string.lecture_yes_on to R.string.lecture_no_off
+                Question.PastAvailability -> R.string.notification_yes_happened to R.string.notification_no_happened
+                Question.Intention -> R.string.lecture_yes_intent to R.string.lecture_no_intent
+                Question.Actual -> R.string.lecture_yes_attended to R.string.lecture_no_attended
                 else -> null
             }
-            if (privateText || labels == null) builder.addAction(0, "Open confirmation", open(candidate))
+            if (privateText || labels == null) builder.addAction(0, language.getString(R.string.notification_open_confirmation), open(candidate))
             else {
-                builder.addAction(0, labels.first, reply(candidate, Reply.Yes, attempt))
-                builder.addAction(0, labels.second, reply(candidate, Reply.No, attempt))
+                builder.addAction(0, language.getString(labels.first), reply(candidate, Reply.Yes, attempt))
+                builder.addAction(0, language.getString(labels.second), reply(candidate, Reply.No, attempt))
             }
-            if (!privateText) builder.addAction(0, "Remind later", reply(candidate, Reply.Snooze, attempt))
+            if (!privateText) builder.addAction(0, language.getString(R.string.lecture_remind_later), reply(candidate, Reply.Snooze, attempt))
         } else if (candidate.reportSubject != null) {
-            builder.addAction(0, "Open subject report", open(candidate))
+            builder.addAction(0, language.getString(R.string.notification_open_report), open(candidate))
         } else if (candidate.kind in summaryKinds) {
-            builder.addAction(0, "Open today’s timetable", open(candidate))
+            builder.addAction(0, language.getString(R.string.notification_open_today), open(candidate))
         }
         return try {
             notifications.notify(candidate.key, 1, builder.build())
             if (grouped) {
                 val summary = NotificationCompat.Builder(context, "pending").setSmallIcon(R.drawable.ic_notification)
-                    .setContentTitle("Lecture confirmations").setContentIntent(open(null))
+                    .setContentTitle(language.getString(R.string.lecture_workflow)).setContentIntent(open(null))
                     .setGroup(Group).setGroupSummary(true).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
                     .setSilent(true).build()
                 notifications.notify(GroupId, summary)
@@ -172,14 +181,14 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
     fun test(): Boolean = post(Candidate("test", ReminderKind.Event,
         "UniMate test notification", "Android notification delivery is enabled.", null), 0, false, false)
 
-    fun makeChannels() {
+    fun makeChannels(language: Context = context) {
         notifications.createNotificationChannels(listOf(
-            NotificationChannel("summaries", "Daily Summaries", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel("lectures", "Lecture Reminders", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel("attendance", "Attendance Confirmations", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel("events", "Academic Events", NotificationManager.IMPORTANCE_DEFAULT),
-            NotificationChannel("pending", "Pending Reminders", NotificationManager.IMPORTANCE_LOW),
-            NotificationChannel("attendance-risk", "Attendance Risk", NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel("summaries", language.getString(R.string.settings_daily_summary), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel("lectures", language.getString(R.string.lecture_reminder), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel("attendance", language.getString(R.string.lecture_workflow), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel("events", language.getString(R.string.cal_tab_events), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel("pending", language.getString(R.string.stat_pending), NotificationManager.IMPORTANCE_LOW),
+            NotificationChannel("attendance-risk", language.getString(R.string.settings_warnings), NotificationManager.IMPORTANCE_LOW),
         ))
     }
 

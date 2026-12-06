@@ -62,6 +62,7 @@ class ReminderEngine internal constructor(
     private val dao = database.reminderDao()
     private val attendance = AttendanceRepository(database, schedule)
     private val lock = Mutex()
+    @Volatile private var restoreRevision = 0L
     private val overviewState = MutableStateFlow(ReminderOverview())
     val overview = overviewState.asStateFlow()
     val history = dao.history()
@@ -72,13 +73,15 @@ class ReminderEngine internal constructor(
     private val snapshots = combine(agenda, calendar.observeSaved(), settings, analytics, schedule.semesters, ::Snapshot)
 
     suspend fun observe() = combine(snapshots, dao.observeResponses()) { snapshot, _ -> snapshot }.collect { snapshot ->
-        lock.withLock { reconcile(snapshot, deliver = false) }
+        val revision = restoreRevision
+        lock.withLock { if (revision == restoreRevision) reconcile(snapshot, deliver = false) }
     }
 
     suspend fun refresh(deliver: Boolean = false) = lock.withLock { reconcile(snapshots.first(), deliver) }
 
     suspend fun restoreData(replace: suspend () -> Unit, clearAndroidState: () -> Unit) = lock.withLock {
         replace()
+        restoreRevision++
         clearAndroidState()
         reconcile(snapshots.first(), deliver = false)
     }
@@ -92,7 +95,7 @@ class ReminderEngine internal constructor(
         val lecture = candidate.lecture ?: return@withLock false
         val question = candidate.question ?: return@withLock false
         val old = dao.delivery(key)
-        if (stamp != null && (old?.lastAttempt != stamp || old.status == "Snoozed")) return@withLock false
+        if (stamp != null && (old?.lastAttempt != stamp || old.status != "Pending")) return@withLock false
         val saved = dao.response(lecture.id)
         val response = answersFor(lecture, saved)
         val occurrence = snapshot.agenda.lectures.firstOrNull { it.row.occurrenceId == lecture.id } ?: return@withLock false
@@ -219,7 +222,7 @@ class ReminderEngine internal constructor(
         val summaries = agendaCandidates(now, zone, snapshot.settings,
             slots.mapNotNull { slot ->
                 val answer = responses[slot.id]
-                val actual = answer?.answers?.takeIf { it.availability == "on" && now >= slot.ends }?.actual
+                val actual = answer?.takeIf { it.timing == slot.timing }?.answers?.takeIf { it.availability == "on" && now >= slot.ends }?.actual
                     ?.takeIf { it in setOf("yes", "no") }
                 if (slot.id in cancelledIds && !slot.cancelled) null
                 else slot.copy(attendance = actual, cancelled = slot.cancelled && actual == null)

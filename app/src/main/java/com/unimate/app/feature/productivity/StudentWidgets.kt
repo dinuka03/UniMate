@@ -47,47 +47,76 @@ enum class StudentWidget(val title: String, val receiver: Class<out AppWidgetPro
 
 data class WidgetText(val headline: String, val body: String = "")
 
-fun widgetText(kind: StudentWidget, snapshot: StudentSnapshot, now: Long, maxLectures: Int): WidgetText {
-    val term = snapshot.active ?: return WidgetText("No active semester", "Open UniMate to select or import a timetable.")
+fun widgetText(kind: StudentWidget, snapshot: StudentSnapshot, now: Long, maxLectures: Int, context: Context? = null): WidgetText {
+    fun label(id: Int, english: String, vararg values: Any) = context?.getString(id, *values) ?: english
+    fun quantity(id: Int, amount: Int, english: String) = context?.resources?.getQuantityString(id, amount, amount) ?: english
+    val locale = context?.resources?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
+    fun mode(value: com.unimate.app.domain.timetable.Delivery) = when (value) {
+        com.unimate.app.domain.timetable.Delivery.Online -> label(R.string.session_online, value.name)
+        com.unimate.app.domain.timetable.Delivery.Physical -> label(R.string.session_physical, value.name)
+        com.unimate.app.domain.timetable.Delivery.Unknown -> ""
+    }
+    val term = snapshot.active ?: return WidgetText(label(R.string.home_no_semester, "No active semester"),
+        label(R.string.widget_import, "Open UniMate to select or import a timetable."))
     val date = snapshot.localTime(now).toLocalDate()
-    val rows = snapshot.rows(now)
-    val counts = summarize(rows, now)
+    val rows by lazy { snapshot.rows(now) }
     return when (kind) {
         StudentWidget.Next -> {
-            val next = snapshot.next(now) ?: return WidgetText("No upcoming lecture", term.name)
+            val next = snapshot.next(now) ?: return WidgetText(label(R.string.home_no_next_lecture, "No upcoming lecture"), term.name)
             val minutes = ((next.startsAt(snapshot.zone) - now + 59_999) / 60_000).coerceAtLeast(0)
             val remaining = when {
-                minutes == 0L -> "Starts now"
-                minutes < 60 -> "In $minutes min"
-                minutes < 1440 -> "In ${minutes / 60} h ${minutes % 60} min"
-                else -> "In ${minutes / 1440} d ${minutes % 1440 / 60} h"
+                minutes == 0L -> label(R.string.widget_now, "Starts now")
+                minutes < 60 -> label(R.string.widget_minutes, "In $minutes min", minutes)
+                minutes < 1440 -> label(R.string.widget_hours, "In ${minutes / 60} h ${minutes % 60} min", minutes / 60, minutes % 60)
+                else -> label(R.string.widget_days, "In ${minutes / 1440} d ${minutes % 1440 / 60} h", minutes / 1440, minutes % 1440 / 60)
             }
             WidgetText(listOf(next.rule.code, next.rule.title).filter(String::isNotBlank).distinct().joinToString(" · "),
-                listOf("${next.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} · ${next.start}–${next.end}",
-                    listOf(next.mode.name.takeUnless { it == "Unknown" }.orEmpty(), next.rule.room)
+                listOf("${next.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))} · ${next.start}–${next.end}",
+                    listOf(mode(next.mode), next.rule.room)
                         .filter(String::isNotBlank).joinToString(" · "), remaining).filter(String::isNotBlank).joinToString("\n"))
         }
         StudentWidget.Today -> {
             val today = snapshot.applicable(now).filter { it.day == date }
             val lectures = today.take(maxLectures).map { row ->
-                "${row.start}–${row.end} · ${row.rule.title.ifBlank { row.rule.code }} · ${row.rule.kind.name} · ${row.mode.name}"
+                "${row.start}–${row.end} · ${row.rule.title.ifBlank { row.rule.code }} · " + listOf(label(row.rule.kind.widgetLabel, row.rule.kind.name), mode(row.mode)).filter(String::isNotBlank).joinToString(" · ")
             }
-            val hidden = (today.size - maxLectures).takeIf { it > 0 }?.let { "+$it more in Timetable" }
+            val hidden = (today.size - maxLectures).takeIf { it > 0 }?.let { quantity(R.plurals.widget_more_rows, it, "+$it more in Timetable") }
             val pending = summarize(rows.filter { it.day == date }, now).counts.pending
-            WidgetText(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
-                (lectures.ifEmpty { listOf("No lectures today") } + listOfNotNull(hidden, "$pending pending confirmations")).joinToString("\n"))
+            WidgetText(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+                (lectures.ifEmpty { listOf(label(R.string.calendar_no_lectures, "No lectures today")) } +
+                    listOfNotNull(hidden, quantity(R.plurals.widget_pending, pending, "$pending pending confirmations"))).joinToString("\n"))
         }
         StudentWidget.Attendance -> {
+            val counts = summarize(rows, now)
             val target = snapshot.settings.target(term.id)
             val forecast = forecast(counts.counts.attended, counts.counts.absent, counts.remaining, target)
-            val format = NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }
-            val percentage = forecast.current?.let { format.format(it / 100) } ?: "Unavailable"
-            val label = risk(forecast, snapshot.settings.warningMargin).name.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+            val format = NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 2 }
+            val percentage = forecast.current?.let { format.format(it / 100) } ?: label(R.string.no_data, "Unavailable")
+            val risk = risk(forecast, snapshot.settings.warningMargin)
+            val riskText = label(risk.widgetLabel, risk.name.replace(Regex("([a-z])([A-Z])"), "$1 $2"))
+            val targetText = format.format(target / 10000.0)
+            val c = counts.counts
             WidgetText("${term.name} · $percentage",
-                "${counts.counts.attended} attended · ${counts.counts.absent} absent\n" +
-                    "Target ${format.format(target / 10000.0)} · $label\n${counts.counts.pending} pending confirmations")
+                listOf(label(R.string.widget_totals, "${c.attended} attended · ${c.absent} absent", c.attended, c.absent),
+                    label(R.string.widget_target, "Target $targetText · $riskText", targetText, riskText),
+                    quantity(R.plurals.widget_pending, c.pending, "${c.pending} pending confirmations")).joinToString("\n"))
         }
     }
+}
+
+private val com.unimate.app.domain.timetable.Kind.widgetLabel: Int get() = when (this) {
+    com.unimate.app.domain.timetable.Kind.Lecture -> R.string.cal_lecture
+    com.unimate.app.domain.timetable.Kind.Lab -> R.string.cal_lab
+    com.unimate.app.domain.timetable.Kind.Tutorial -> R.string.cal_tutorial
+    com.unimate.app.domain.timetable.Kind.Unknown -> R.string.no_value
+}
+
+private val com.unimate.app.domain.analytics.Risk.widgetLabel: Int get() = when (this) {
+    com.unimate.app.domain.analytics.Risk.Unavailable -> R.string.no_data
+    com.unimate.app.domain.analytics.Risk.OnTrack -> R.string.widget_on_track
+    com.unimate.app.domain.analytics.Risk.NearTarget -> R.string.widget_near_target
+    com.unimate.app.domain.analytics.Risk.BelowTarget -> R.string.widget_below_target
+    com.unimate.app.domain.analytics.Risk.Unreachable -> R.string.widget_unreachable
 }
 
 private val widgetPresence = MutableStateFlow(0)
@@ -174,10 +203,15 @@ private fun updateWidgets(context: Context, kind: StudentWidget, ids: IntArray, 
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
     }
+    val content = mutableMapOf<Int, WidgetText>()
+    val nextId = if (kind == StudentWidget.Next && ids.isNotEmpty() && !hidden) snapshot.next(now)?.row?.occurrenceId else null
     for (id in ids) {
         val options = manager.getAppWidgetOptions(id)
-        val text = if (hidden) WidgetText(context.getString(R.string.private_widget), context.getString(R.string.open_unimate))
-            else widgetText(kind, snapshot, now, lectureCapacity(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)))
+        val capacity = if (kind == StudentWidget.Today) lectureCapacity(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 180)) else 1
+        val text = content.getOrPut(capacity) {
+            if (hidden) WidgetText(context.getString(R.string.private_widget), context.getString(R.string.open_unimate))
+            else widgetText(kind, snapshot, now, capacity, context)
+        }
         val view = RemoteViews(context.packageName, R.layout.student_widget)
         view.setInt(R.id.widget_root, "setBackgroundResource", if (dark) R.drawable.widget_dark else R.drawable.widget_light)
         val label = when (kind) {
@@ -192,7 +226,7 @@ private fun updateWidgets(context: Context, kind: StudentWidget, ids: IntArray, 
         view.setTextColor(R.id.widget_headline, if (dark) Color.WHITE else 0xFF14281E.toInt())
         view.setTextColor(R.id.widget_body, if (dark) 0xFFE0E9E2.toInt() else 0xFF263C31.toInt())
         val open = Intent(context, MainActivity::class.java).setAction(kind.action)
-            .putExtra("widgetLecture", if (kind == StudentWidget.Next) snapshot.next(now)?.row?.occurrenceId else null)
+            .putExtra("widgetLecture", nextId)
             .setData(Uri.parse("unimate://widget/${kind.name}/$id"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val refresh = Intent(context, kind.receiver).setAction(Refresh)

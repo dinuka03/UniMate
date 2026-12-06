@@ -23,7 +23,7 @@ class GridTimetableParser : TimetableParser {
         require(sheets.all { it.words.size.toLong() * (it.words.size + it.boxes.size) <= 16_000_000 }) {
             "Page layout is too complex. Use manual entry."
         }
-        val modules = sheets.flatMap { moduleRows(it) }.toMap()
+        val modules = sheets.flatMap { moduleRows(it, check) }.toMap()
         val rules = mutableListOf<SessionRule>()
         val warnings = linkedSetOf<String>()
         for (sheet in sheets) {
@@ -104,7 +104,7 @@ class GridTimetableParser : TimetableParser {
     }
 
     private data class Module(val title: String,val credits: String,val lecturer: String)
-    private fun moduleRows(sheet: Sheet): List<Pair<String,Module>> {
+    private fun moduleRows(sheet: Sheet, check: () -> Unit): List<Pair<String,Module>> {
         val header = sheet.words.firstOrNull { it.text.equals("Module Title",true) || it.text.equals("Module Name",true) } ?: return emptyList()
         val grid = Grid(sheet)
         fun column(label: String) = sheet.words.firstOrNull { it.text.contains(label,true) && abs(it.y-header.y)<15 }
@@ -113,6 +113,7 @@ class GridTimetableParser : TimetableParser {
         val codeHeader = column("Code") ?: return emptyList()
         val codeColumn = grid.cell(codeHeader) ?: return emptyList()
         return sheet.words.filter { codeOnly.matches(it.text) && it.y > header.y && it.x in codeColumn.left..codeColumn.right }.map { word ->
+            check()
             fun value(column: Mark?): String {
                 if (column == null) return ""
                 val cell = grid.cell(Mark(column.x,word.y,"")) ?: return ""
@@ -127,13 +128,21 @@ class GridTimetableParser : TimetableParser {
         fun cell(mark: Mark): Box? {
             val x = mark.x + 0.5
             val y = mark.y - 1.0
-            val h = horizontal.filter { x in it.left..it.right }
-            val v = vertical.filter { y in it.top..it.bottom }
-            val left = v.filter { it.left < x }.maxOfOrNull { it.left }
-            val right = v.filter { it.left > x }.minOfOrNull { it.left }
-            val top = h.filter { it.top < y }.maxOfOrNull { it.top }
-            val bottom = h.filter { it.top > y }.minOfOrNull { it.top }
-            return if (left!=null && right!=null && top!=null && bottom!=null) Box(left,top,right,bottom,0)
+            var left = Double.NEGATIVE_INFINITY
+            var right = Double.POSITIVE_INFINITY
+            var top = Double.NEGATIVE_INFINITY
+            var bottom = Double.POSITIVE_INFINITY
+            for (edge in vertical) {
+                if (y !in edge.top..edge.bottom) continue
+                if (edge.left < x) left = maxOf(left, edge.left)
+                if (edge.left > x) right = minOf(right, edge.left)
+            }
+            for (edge in horizontal) {
+                if (x !in edge.left..edge.right) continue
+                if (edge.top < y) top = maxOf(top, edge.top)
+                if (edge.top > y) bottom = minOf(bottom, edge.top)
+            }
+            return if (left.isFinite() && right.isFinite() && top.isFinite() && bottom.isFinite()) Box(left,top,right,bottom,0)
             else sheet.boxes.firstOrNull { it.contains(x,y) && it.right-it.left>3 && it.bottom-it.top>3 }
         }
     }

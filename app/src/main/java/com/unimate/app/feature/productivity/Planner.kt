@@ -103,7 +103,7 @@ fun AcademicPlanner(repository: CalendarRepository, terms: List<SemesterEntity>,
             Choice("Priority", priority, listOf(null) + TaskPriority.entries, { it?.name ?: "All" }) { priority = it }
             Choice("Status", status, listOf(null) + TaskStatus.entries, { it?.label() ?: "All" }) { status = it }
         }
-        if (tasks == null) Text("Loading tasks…")
+        if (tasks == null) Text(stringResource(R.string.release_ui_loading_tasks))
         else if (rows.isEmpty()) Text(if (tasks.orEmpty().isEmpty()) "Add a task to start planning." else "No tasks match these filters.")
         rows.forEach { event ->
             Card(onClick = { open(event.id) }, modifier = Modifier.fillMaxWidth()) {
@@ -130,7 +130,7 @@ fun AcademicTaskScreen(repository: CalendarRepository, terms: List<SemesterEntit
     val item by remember(repository, id) { repository.observeEvent(id) }.collectAsStateWithLifecycle(null)
     val event = item
     if (event?.task == null) {
-        ScreenContent { Text("Academic task unavailable") }
+        ScreenContent { Text(stringResource(R.string.release_ui_academic_task_unavailable)) }
         return
     }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -171,9 +171,9 @@ fun AcademicTaskScreen(repository: CalendarRepository, terms: List<SemesterEntit
         }
         OutlinedButton(enabled = !busy, onClick = { editing = true }) { Text(stringResource(R.string.planner_edit)) }
         TextButton(enabled = !busy, onClick = { confirm = true }) { Text(stringResource(R.string.planner_delete)) }
-        if (failed) Text("Could not update this task.", color = MaterialTheme.colorScheme.error)
+        if (failed) Text(stringResource(R.string.release_ui_could_not_update_this_task), color = MaterialTheme.colorScheme.error)
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Delete academic task?") },
+    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text(stringResource(R.string.release_ui_delete_academic_task)) },
         text = { Text("Its Calendar entry and scheduled reminders will be removed.") },
         confirmButton = { TextButton(onClick = {
             confirm = false
@@ -183,7 +183,7 @@ fun AcademicTaskScreen(repository: CalendarRepository, terms: List<SemesterEntit
                 catch (error: Exception) { if (error is CancellationException) throw error; failed = true }
                 finally { busy = false }
             }
-        }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep task") } })
+        }) { Text(stringResource(R.string.release_ui_delete)) } }, dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.release_ui_keep_task)) } })
 }
 
 @Composable
@@ -214,7 +214,7 @@ private fun TaskEditor(repository: CalendarRepository, terms: List<SemesterEntit
     val start = LocalTime.ofSecondOfDay(starts.toLong())
     val end = LocalTime.ofSecondOfDay(ends.toLong())
     ScreenContent {
-        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text("Title") }, singleLine = true)
+        OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.release_ui_title)) }, singleLine = true)
         Choice("Category", category, academicTaskCategories, { stringResource(it.style.label) }) { category = it }
         Choice("Semester", term, listOf(null) + terms.map { it.id }, { id -> terms.find { it.id == id }?.name ?: "None" }) {
             term = it
@@ -222,8 +222,8 @@ private fun TaskEditor(repository: CalendarRepository, terms: List<SemesterEntit
         }
         Choice("Module", module, listOf(null) + modules.filter { it.semesterId == term }.map { it.moduleId },
             { id -> modules.find { it.moduleId == id }?.code ?: "None" }) { module = it }
-        OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text("Description") })
-        OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("Notes") })
+        OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.release_ui_description)) })
+        OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.release_ui_notes)) })
         DateTimeFields(R.string.task_start_date, R.string.task_start_time, startDate, start, {
             startDay = it.toEpochDay()
             endDay = maxOf(startDay, endDay)
@@ -263,7 +263,7 @@ private fun TaskEditor(repository: CalendarRepository, terms: List<SemesterEntit
                 }
             }
         }) { Text(stringResource(R.string.planner_save)) }
-        if (event != null) TextButton(onClick = done) { Text("Cancel editing") }
+        if (event != null) TextButton(onClick = done) { Text(stringResource(R.string.release_ui_cancel_editing)) }
     }
 }
 

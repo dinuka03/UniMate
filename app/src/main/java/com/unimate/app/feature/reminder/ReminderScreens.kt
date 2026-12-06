@@ -1,5 +1,7 @@
 package com.unimate.app.feature.reminder
 
+import com.unimate.app.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -73,26 +75,26 @@ fun ReminderSettings(ui: ReminderUi) {
     }
     ScreenContent {
         Panel {
-            SectionHeader("Delivery")
+            SectionHeader(stringResource(R.string.qa_delivery))
             NoticeToggle("Enable UniMate reminders", settings.enabled) { v -> change { it.copy(enabled=v) } }
             SupportingText(if (permitted) "Android notifications allowed" else "Android notifications disabled. Confirmations are still available in UniMate.")
             if (Build.VERSION.SDK_INT >= 33 && !permitted) {
-                SecondaryButton("Allow notifications", { request.launch(Manifest.permission.POST_NOTIFICATIONS) })
+                SecondaryButton(stringResource(R.string.qa_allow_notifications), { request.launch(Manifest.permission.POST_NOTIFICATIONS) })
             }
-            SecondaryButton("Android notification settings", {
+            SecondaryButton(stringResource(R.string.qa_android_notification_settings), {
                 openSettings(Settings.ACTION_APP_NOTIFICATION_SETTINGS) { putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName) }
             })
             SupportingText(if (exact) "Exact alarm access available" else "Inexact delivery. Android may delay reminders.")
-            if (Build.VERSION.SDK_INT >= 31 && !exact) SecondaryButton("Allow exact alarm timing", {
+            if (Build.VERSION.SDK_INT >= 31 && !exact) SecondaryButton(stringResource(R.string.qa_allow_exact_alarm_timing), {
                 openSettings(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM) { data = Uri.parse("package:${context.packageName}") }
             })
-            SecondaryButton("Send test notification", {
+            SecondaryButton(stringResource(R.string.qa_send_test_notification), {
                 message = if (ui.platform.test()) "Test notification submitted to Android." else "Allow notifications first."
             })
             if (message.isNotBlank()) InfoStrip(message)
         }
         Panel {
-            SectionHeader("Morning timetable")
+            SectionHeader(stringResource(R.string.qa_morning_timetable))
             NoticeToggle("Morning summary", settings.morning) { v -> change { it.copy(morning=v) } }
             TimeSetting("Morning time", settings.morningMinute) { v -> change { it.copy(morningMinute=v) } }
             DayOfWeek.entries.forEach { day ->
@@ -106,7 +108,7 @@ fun ReminderSettings(ui: ReminderUi) {
             NoticeToggle("Include holiday-only days", settings.holidayMorning) { v -> change { it.copy(holidayMorning=v) } }
         }
         Panel {
-            SectionHeader("Lecture confirmations")
+            SectionHeader(stringResource(R.string.qa_lecture_confirmations))
             NoticeToggle("Pre-lecture reminder", settings.before) { v -> change { it.copy(before=v) } }
             IntervalSetting("Minutes before lecture", settings.beforeMinutes, listOf(5,10,15,30,60)) { v ->
                 change { it.copy(beforeMinutes=v) }
@@ -129,13 +131,13 @@ fun ReminderSettings(ui: ReminderUi) {
             }
         }
         Panel {
-            SectionHeader("Quiet hours")
+            SectionHeader(stringResource(R.string.qa_quiet_hours))
             NoticeToggle("Defer reminders during quiet hours", settings.quiet) { v -> change { it.copy(quiet=v) } }
             TimeSetting("Quiet hours start", settings.quietStart) { v -> change { it.copy(quietStart=v) } }
             TimeSetting("Quiet hours end", settings.quietEnd) { v -> change { it.copy(quietEnd=v) } }
         }
         Panel {
-            SectionHeader("Academic events and summaries")
+            SectionHeader(stringResource(R.string.qa_academic_events_and_summaries))
             NoticeToggle("Calendar event reminders", settings.events) { v -> change { it.copy(events=v) } }
             NoticeToggle("Daily activity summary", settings.daily) { v -> change { it.copy(daily=v) } }
             TimeSetting("Daily summary time", settings.dailyMinute) { v -> change { it.copy(dailyMinute=v) } }
@@ -158,7 +160,7 @@ private fun TimeSetting(label: String, minute: Int, save: (Int) -> Unit) {
     var value by rememberSaveable(minute) { mutableStateOf(localTime(minute).toString()) }
     val parsed = runCatching { LocalTime.parse(value) }.getOrNull()?.takeIf { value.length == 5 }
     OutlinedTextField(value, { value=it.take(5) }, Modifier.fillMaxWidth(), label={Text("$label (HH:mm)")}, singleLine=true)
-    SecondaryButton("Save time", { parsed?.let { save(it.hour * 60 + it.minute) } },
+    SecondaryButton(stringResource(R.string.qa_save_time), { parsed?.let { save(it.hour * 60 + it.minute) } },
         enabled = parsed != null && parsed != localTime(minute))
 }
 
@@ -170,7 +172,7 @@ private fun IntervalSetting(label: String, interval: Int, choices: List<Int>, sa
     OutlinedTextField(value, { value=it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(),
         label={Text("Custom minutes (1–1440)")}, singleLine=true)
     val custom = value.toIntOrNull()?.takeIf { it in 1..1440 }
-    SecondaryButton("Save interval", { custom?.let(save) }, enabled=custom != null && custom != interval)
+    SecondaryButton(stringResource(R.string.qa_save_interval), { custom?.let(save) }, enabled=custom != null && custom != interval)
 }
 
 @Composable
@@ -182,7 +184,7 @@ fun HomeReminders(ui: ReminderUi, countdownMinutes: Long?, open: (String?) -> Un
     }
     val permitted = remember(ui.permissionRevision) { ui.platform.allowed() }
     Panel {
-        SectionHeader("Reminders")
+        SectionHeader(stringResource(R.string.qa_reminders))
         countdownMinutes?.let {
             val label = if (it < 1) "Starting now" else "${it / 60} h ${it % 60} min"
             DetailRow("Next lecture", label)
@@ -199,7 +201,7 @@ fun HomeReminders(ui: ReminderUi, countdownMinutes: Long?, open: (String?) -> Un
 fun ChangeIntentionButton(ui: ReminderUi, id: String, open: () -> Unit) {
     val scope = rememberCoroutineScope()
     var message by remember(id) { mutableStateOf("") }
-    SecondaryButton("Update attendance intention", {
+    SecondaryButton(stringResource(R.string.qa_update_attendance_intention), {
         scope.launch {
             try {
                 if (ui.engine.changeIntention(id)) open()
@@ -231,8 +233,8 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
     val pending = data.queue.filter { it.lecture != null && (it.cadence.attempts > 0 || it.cadence.snooze != null || it.availableAt?.let { time -> time <= now } == true) }
     val upcoming = data.queue.filter { it.at != null && it !in pending }.sortedBy { it.at }
     ScreenContent {
-        SectionHeader("Notification Center")
-        SecondaryButton("Notification settings", onSettings)
+        SectionHeader(stringResource(R.string.qa_notification_center))
+        SecondaryButton(stringResource(R.string.qa_notification_settings), onSettings)
         if (!ui.platform.allowed()) InfoStrip("Android notifications are disabled. You can still respond here.")
         SelectionPills(CenterTab.entries, tab, {tab=it}) {it.name}
         when (tab) {
@@ -247,12 +249,12 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
                         if (item.cadence.attempts > 0) DetailRow("Delivery attempts", item.cadence.attempts.toString())
                         item.cadence.last?.let { DetailRow("Last reminder attempt", displayReminderTime(it)) }
                         if (item.cadence.snooze != null) DetailRow("Status", "Snoozed")
-                        item.lecture?.let { SecondaryButton("Open confirmation", {selected=it.id}) }
+                        item.lecture?.let { SecondaryButton(stringResource(R.string.qa_open_confirmation), {selected=it.id}) }
                     }
                 }
             }
             CenterTab.History -> {
-                if (history.isEmpty()) SupportingText("Delivery attempts and completed confirmations will appear here.")
+                if (history.isEmpty()) SupportingText(stringResource(R.string.qa_delivery_attempts_and_completed_confirmations_will))
                 history.forEach { item ->
                     Panel {
                         SectionHeader(item.title)
@@ -295,23 +297,23 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
             SupportingText(item.body)
             Text(question.prompt, style=MaterialTheme.typography.titleMedium)
             if (yesNo) {
-                PrimaryButton("Yes", {send(Reply.Yes)}, enabled=!busy)
-                SecondaryButton("No", {send(Reply.No)}, enabled=!busy)
+                PrimaryButton(stringResource(R.string.qa_yes), {send(Reply.Yes)}, enabled=!busy)
+                SecondaryButton(stringResource(R.string.qa_no), {send(Reply.No)}, enabled=!busy)
             } else {
                 val reasons = Reason.entries.filter { it.cancellation == (question == Question.Cancellation) }
                 SelectionPills<Reason?>(reasons, reason, { reason=it }) { it?.label.orEmpty() }
-                OutlinedTextField(note, {note=it.take(1000)}, Modifier.fillMaxWidth(), label={Text("Optional note")})
-                PrimaryButton("Confirm reason", {send(Reply.Reason)}, enabled=!busy && reason!=null)
-                if (reason == Reason.Postponed) SecondaryButton("Confirm and open timetable details",
+                OutlinedTextField(note, {note=it.take(1000)}, Modifier.fillMaxWidth(), label={Text(stringResource(R.string.qa_optional_note))})
+                PrimaryButton(stringResource(R.string.qa_confirm_reason), {send(Reply.Reason)}, enabled=!busy && reason!=null)
+                if (reason == Reason.Postponed) SecondaryButton(stringResource(R.string.qa_confirm_and_open_timetable_details),
                     { send(Reply.Reason, editSchedule = true) }, enabled = !busy)
             }
-            SecondaryButton("Remind later", {showSnooze=!showSnooze}, enabled=!busy)
+            SecondaryButton(stringResource(R.string.qa_remind_later), {showSnooze=!showSnooze}, enabled=!busy)
             if(showSnooze) {
-                PrimaryButton("Use default snooze", {send(Reply.Snooze)}, enabled=!busy)
+                PrimaryButton(stringResource(R.string.qa_use_default_snooze), {send(Reply.Snooze)}, enabled=!busy)
                 IntervalSetting("Snooze for", 0, listOf(5,15,30,60)) { if(!busy) send(Reply.Snooze,it) }
             }
             if(failed) ErrorState("This confirmation could not be saved. Reopen it from the queue.")
         }
-        SecondaryButton("Back to Notification Center", back)
+        SecondaryButton(stringResource(R.string.qa_back_to_notification_center), back)
     }
 }

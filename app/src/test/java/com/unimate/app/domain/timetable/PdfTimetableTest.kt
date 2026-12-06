@@ -69,6 +69,38 @@ class PdfTimetableTest {
             assertTrue(label, runCatching { parser.parse(bytes.inputStream(),"test.pdf") }.isFailure)
         }
     }
+    @Test fun validatesStreamExtentAndIndirection() {
+        val clean = pdf("BT ET\n").toString(Charsets.ISO_8859_1)
+        val tests = listOf(
+            clean.replace("/Length 6", "/Length 1"),
+            clean.replace("/Length 6", "/Length 3 0 R"),
+            clean.replace("/Length 6", "/Length 6 /Filter [/FlateDecode /Unsupported]"),
+            clean.replace("/Length 6", "/Length 6 /Filter /FlateDecode"),
+            clean.replace("/Contents 2 0 R", "/Contents 14 0 R"),
+        )
+        tests.forEachIndexed { index, body ->
+            assertTrue("Invalid stream case $index", runCatching {
+                parser.parse(body.byteInputStream(Charsets.ISO_8859_1), "fixture.pdf")
+            }.isFailure)
+        }
+    }
+
+    @Test fun rejectsDecodedPagesAboveLimitAndDocumentsWithMoreThan24Pages() {
+        val zipped = java.io.ByteArrayOutputStream().also { output ->
+            java.util.zip.DeflaterOutputStream(output).use { it.write(ByteArray(4_000_001)) }
+        }.toByteArray()
+        val oversized = ("%PDF-1.4\n1 0 obj\n<< /Type /Page /Contents 2 0 R >>\nendobj\n" +
+            "2 0 obj\n<< /Length ${zipped.size} /Filter /FlateDecode >>\nstream\n").toByteArray() +
+            zipped + "\nendstream\nendobj\n%%EOF".toByteArray()
+        assertTrue(runCatching { parser.parse(oversized.inputStream(), "fixture.pdf") }.isFailure)
+        val many = buildString {
+            append("%PDF-1.4\n")
+            repeat(25) { append("${it+1} 0 obj\n<< /Type /Page >>\nendobj\n") }
+            append("%%EOF")
+        }
+        assertTrue(runCatching { parser.parse(many.byteInputStream(), "fixture.pdf") }.isFailure)
+    }
+
     @Test fun imageOnlyPageOffersManualReview() {
         val draft=parser.parse(pdf("").inputStream(),"scan.pdf")
         assertTrue(draft.rules.isEmpty())

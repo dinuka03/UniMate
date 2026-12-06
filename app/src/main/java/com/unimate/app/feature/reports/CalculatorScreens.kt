@@ -1,5 +1,7 @@
 package com.unimate.app.feature.reports
 
+import com.unimate.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -45,7 +47,7 @@ fun SmartCalculator(state: AnalyticsState, initialTerm: Long?, initialSubject: S
         if (state.failed) ErrorState("Could not read actual attendance and timetable data.")
         if (state.loading) LoadingState()
         Panel {
-            SectionHeader("Attendance calculator")
+            SectionHeader(stringResource(R.string.qa_attendance_calculator))
             CalendarChoice("Semester", listOf(null)+state.semesters.map { it.id }, term, {term=it; module=null}) { id ->
                 state.semesters.find { it.id==id }?.name ?: "Active semester"
             }
@@ -58,7 +60,7 @@ fun SmartCalculator(state: AnalyticsState, initialTerm: Long?, initialSubject: S
             DetailRow("Remaining timetable sessions",summary.remaining.toString())
         }
         Panel {
-            SectionHeader("What-if assumptions")
+            SectionHeader(stringResource(R.string.qa_what_if_assumptions))
             TargetField(target,{target=it})
             NumberField("Assumed remaining sessions",remaining) {
                 remaining=it
@@ -71,14 +73,14 @@ fun SmartCalculator(state: AnalyticsState, initialTerm: Long?, initialSubject: S
                 miss=input
                 input.toIntOrNull()?.let { count -> scheduled?.takeIf { count<=it }?.let { attend=(it-count).toString() } }
             }
-            SecondaryButton("Use timetable and saved goal", {
+            SecondaryButton(stringResource(R.string.qa_use_timetable_and_saved_goal), {
                 target=targetInput(savedTarget); remaining=summary.remaining.toString(); attend=summary.remaining.toString(); miss="0"
             })
             SupportingText("Forecasts assume the selected future sessions take place. Timetables can change.")
             if (calculation==null) ErrorState("Enter a target from 0.01% to 100% and up to 100,000 remaining sessions.")
         }
         if (calculation != null) Panel {
-            SectionHeader("Forecast")
+            SectionHeader(stringResource(R.string.qa_forecast))
             DetailRow("Target achievable", when {calculation.best==null -> "Unavailable"; calculation.achievable -> "Yes"; else -> "No"})
             DetailRow("Minimum future sessions to attend", if (calculation.best==null) "Unavailable" else calculation.required.toString())
             calculation.canMiss?.let { DetailRow("Maximum sessions you can miss", it.toString()) }
@@ -108,7 +110,7 @@ private fun NumberField(label: String, value: String, update: (String) -> Unit) 
 private fun TargetField(value: String, update: (String) -> Unit) {
     SelectionPills(listOf(7500,8000,8500,9000),basisPoints(value) ?: -1,{update(targetInput(it))}) {targetLabel(it)}
     OutlinedTextField(value, {update(it.filter { c -> c.isDigit() || c=='.' }.take(6))}, Modifier.fillMaxWidth(),
-        label={Text("Target percentage")},singleLine=true,
+        label={Text(stringResource(R.string.qa_target_percentage))},singleLine=true,
         keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Decimal))
 }
 
@@ -158,7 +160,7 @@ fun AttendanceTargets(model: AnalyticsViewModel, state: AnalyticsState, initialT
     }
     ScreenContent {
         Panel {
-            SectionHeader("Attendance targets")
+            SectionHeader(stringResource(R.string.qa_attendance_targets))
             SupportingText("Module targets take precedence over semester targets, then the global default. These are personal goals.")
             SelectionPills(TargetScope.entries,scope,{scope=it}) {it.name}
             if(scope!=TargetScope.Global) CalendarChoice("Semester",listOf(null)+state.semesters.map { it.id },term,{term=it; module=null}) {
@@ -169,12 +171,12 @@ fun AttendanceTargets(model: AnalyticsViewModel, state: AnalyticsState, initialT
             }
             DetailRow("Current goal", targetLabel(configured ?: inherited))
             TargetField(value,{value=it})
-            PrimaryButton("Save attendance target",{update(valid)},enabled=canSet && valid!=null)
+            PrimaryButton(stringResource(R.string.qa_save_attendance_target),{update(valid)},enabled=canSet && valid!=null)
             if(configured!=null && scope!=TargetScope.Global)
-                SecondaryButton("Use inherited target",{update(null)})
+                SecondaryButton(stringResource(R.string.qa_use_inherited_target),{update(null)})
         }
         Panel {
-            SectionHeader("Low-attendance warnings")
+            SectionHeader(stringResource(R.string.qa_low_attendance_warnings))
             androidx.compose.foundation.layout.Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Text("Notify when subject risk changes",Modifier.weight(1f))
                 Switch(state.settings.warnings,{ on -> save {it.copy(warnings=on)} })
@@ -182,7 +184,7 @@ fun AttendanceTargets(model: AnalyticsViewModel, state: AnalyticsState, initialT
             OutlinedTextField(threshold,{threshold=it.filter { ch -> ch.isDigit() || ch=='.' }.take(5)},Modifier.fillMaxWidth(),
                 label={Text("Near-target margin in percentage points")},singleLine=true)
             val margin = if (threshold == "0") 0 else basisPoints(threshold)?.takeIf { it<=2500 }
-            SecondaryButton("Save warning margin",{margin?.let { m -> save {it.copy(warningMargin=m)} }},enabled=margin!=null)
+            SecondaryButton(stringResource(R.string.qa_save_warning_margin),{margin?.let { m -> save {it.copy(warningMargin=m)} }},enabled=margin!=null)
             SupportingText("Warnings respect Android permissions, notification settings, quiet hours, and a 24-hour cooldown per module.")
             if(error) ErrorState("Could not save attendance preferences.")
         }
