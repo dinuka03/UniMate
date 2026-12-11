@@ -12,7 +12,8 @@ enum class AssistantLink { Timetable, Reports, Planner, Calendar }
 
 data class AssistantAnswer(val text: String, val link: AssistantLink? = null)
 
-private fun normalize(text: String) = text.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{M}\\p{N}% .-]"), " ")
+private fun normalize(text: String) = text.lowercase(Locale.ROOT).replace("\u200D", "")
+    .replace(Regex("[^\\p{L}\\p{M}\\p{N}% .-]"), " ")
     .replace(Regex("\\s+"), " ").trim()
 
 private fun percent(value: Double?) = value?.let { java.text.NumberFormat.getPercentInstance().apply {
@@ -28,7 +29,7 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
         "mage attendance eka", "මගේ පැමිණීම", "මගේ පැමිණීම කොපමණද" -> "overall attendance"
         "eelanga wibhagaya", "ඊළඟ විභාගය", "මගේ ඊළඟ විභාගය කවදාද" -> "next exam"
         "ada niwadu da", "අද නිවාඩුද" -> "public holiday today"
-        "pamada wada", "ප්‍රමාද වූ කාර්ය" -> "overdue tasks"
+        "pamada wada", normalize("ප්‍රමාද වූ කාර්ය") -> "overdue tasks"
         "ada online deshana", "අද මාර්ගගත දේශන" -> "online lectures today"
         "pending confirmations keeyada", "තහවුරු කිරීමට කීයක් තිබේද" -> "pending confirmations"
         "heta siduweem", "හෙට සිදුවීම්" -> "events tomorrow"

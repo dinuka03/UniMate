@@ -29,6 +29,7 @@ import com.unimate.app.feature.reminder.ReminderUi
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -170,7 +171,11 @@ class MainActivity : ComponentActivity() {
             val localized = remember(configuration, localePrefs?.get(appLanguage)) {
                 this@MainActivity.localized(localePrefs?.get(appLanguage))
             }
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
+            CompositionLocalProvider(
+                LocalContext provides localized,
+                LocalConfiguration provides localized.resources.configuration,
+                LocalActivityResultRegistryOwner provides this@MainActivity,
+            ) {
             UniMateTheme(darkTheme) {
                 var entered by remember { mutableStateOf(false) }
                 if (!locked) SideEffect { entered = true }

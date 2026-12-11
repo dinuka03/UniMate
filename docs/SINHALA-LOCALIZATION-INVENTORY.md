@@ -4,6 +4,8 @@ English and Sinhala resource keys match. Static scanning identified the source l
 
 The inventory is a checkpoint from before the resumed localization pass. The paired `qa_workflow_strings.xml` resources now cover 81 labels and messages across attendance, notifications, reports, calculator, timetable and productivity. Dynamic messages, descriptions and formatted values still need a workflow-by-workflow review. Academic names, course codes and student-entered content retain their saved text.
 
+The completion pass moves the Home Planner count to English and Sinhala quantity resources and localizes Home task labels, the Assistant suggestions, link buttons and load errors, and the widget setup screen. Remaining English includes Planner form and detail text, notification settings and bodies, application and transfer errors, and some dynamic Settings and report labels. Native PDF output supports Sinhala data and uses English report headings.
+
 ## app/src/main/java/com/unimate/app/feature/attendance/RecordsScreen.kt
 
 ~~~text

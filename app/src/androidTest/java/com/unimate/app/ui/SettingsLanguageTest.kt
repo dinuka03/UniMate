@@ -7,14 +7,50 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.test.platform.app.InstrumentationRegistry
 import com.unimate.app.R
+import com.unimate.app.domain.analytics.AnalyticsSettings
+import com.unimate.app.feature.productivity.AssistantLink
+import com.unimate.app.feature.productivity.StudentSnapshot
+import com.unimate.app.feature.productivity.answerQuestion
 import com.unimate.app.feature.settings.localized
 import com.unimate.app.ui.theme.UniMateTheme
 import org.junit.Rule
 import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 
 class SettingsLanguageTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun plannerCountUsesLocaleAndQuantity() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val english = context.localized("en").resources
+        val sinhala = context.localized("si").resources
+        assertEquals("1 open academic task", english.getQuantityString(R.plurals.planner_open_tasks, 1, 1))
+        assertEquals("2 open academic tasks", english.getQuantityString(R.plurals.planner_open_tasks, 2, 2))
+        assertTrue(sinhala.getQuantityString(R.plurals.planner_open_tasks, 0, 0).any { it in '\u0d80'..'\u0dff' })
+        assertSame(context, context.localized(null))
+    }
+
+    @Test fun sinhalaAssistantSuggestionsResolveToTheirDestinations() {
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.localized("si").resources
+        val snapshot = StudentSnapshot(emptyList(), emptyList(), emptyList(), emptyList(), AnalyticsSettings())
+        val suggestions = mapOf(
+            R.string.assistant_next_lecture to AssistantLink.Timetable,
+            R.string.assistant_overall_attendance to AssistantLink.Reports,
+            R.string.assistant_next_exam to AssistantLink.Planner,
+            R.string.assistant_overdue_tasks to AssistantLink.Planner,
+            R.string.assistant_tomorrow_events to AssistantLink.Calendar,
+        )
+        suggestions.forEach { (resource, destination) ->
+            val question = resources.getString(resource)
+            val answer = answerQuestion(question, snapshot, 1_800_000_000_000L, sinhala = true)
+            assertEquals(question, destination, answer.link)
+            assertTrue(question, answer.text.any { it in '\u0d80'..'\u0dff' })
+        }
+    }
 
     @Test fun SinhalaConfigurationSelectsTranslatedSettingsResources() {
         compose.setContent {

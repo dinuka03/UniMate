@@ -24,9 +24,11 @@ Local checkpoint refs reaching the blob at audit time:
 
 The introducing commit also appeared in local reflog entries. Phase 08 integration used a single-ref push after checking that the blob was absent from the target ancestry. The Phase 09 branch uses the same clean ancestry. The actual timetable remains local and untracked. Phase 09 adds ignore rules for reference PDFs, portable backups, and additional private-key extensions.
 
-The resumed verification confirmed that the local PDF still matches the historical private blob, that Git ignores the working file, and that no entry in any of the three rebuilt APKs matches its size and SHA-256. The live remote still advertises the exposed productivity branch at the introducing commit. It also reports the approved Phase 08 commit on `develop` and no `feature/testing-optimization` branch. The release blocker remains open.
+The resumed verification confirmed that the local PDF still matches the historical private blob, that Git ignores the working file, and that no entry in any of the three rebuilt APKs matches its size and SHA-256. The pre-push remote audit on 11 December 2026 returned the exposed productivity branch at the introducing commit, the approved Phase 08 commit on `develop`, and no `feature/testing-optimization` branch. The historical exposure remains a release blocker.
 
 ## Remediation plan awaiting separate authorization
+
+See the [separate approval request](PRIVACY-REMEDIATION-APPROVAL.md) for the exact leased branch update, backup and verification procedures.
 
 1. Coordinate with the repository owner and collaborators. Freeze updates to the affected branch. Save an encrypted restricted local backup of the repository and record the current remote refs. Preserve the original timetable separately in user-controlled storage outside tracked repository content. Confirm its checksum against the local copy before changing references.
 2. This audit found a single advertised remote ref where the private blob is reachable. The affected tip adds the PDF to otherwise approved Phase 07 history. If the owner can retire that feature branch, an explicitly approved ref deletion or replacement with the corresponding clean tip can remove that advertised reference. A path-based `git-filter-repo` rewrite is appropriate if affected history must be retained or additional affected refs are discovered. Run any rewrite in a fresh restricted clone, accounting for every historical path and affected ref.

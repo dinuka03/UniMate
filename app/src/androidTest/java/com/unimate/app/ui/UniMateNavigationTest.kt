@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertHasClickAction
@@ -14,6 +17,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,11 +35,13 @@ import com.unimate.app.domain.ThemeMode
 import com.unimate.app.feature.calendar.CalendarViewModel
 import com.unimate.app.feature.home.HomeUiState
 import com.unimate.app.ui.navigation.UniMateNavHost
+import com.unimate.app.ui.navigation.PrimaryNavigation
 import com.unimate.app.ui.navigation.primaryDestinations
 import com.unimate.app.ui.theme.UniMateTheme
 import org.junit.Rule
 import org.junit.Test
 import org.junit.After
+import org.junit.Assert.assertTrue
 
 class UniMateNavigationTest {
     @get:Rule val compose = createComposeRule()
@@ -85,6 +91,23 @@ class UniMateNavigationTest {
         node(R.string.cal_tab_holidays).performClick()
         val unavailable = context.getString(R.string.cal_year_unavailable, java.time.LocalDate.now().year)
         compose.onNodeWithTag("calendar:content").performScrollToNode(hasText(unavailable))
+    }
+
+    @Test
+    fun navigationUsesTwoRowsAt130PercentFontScale() {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.30f)) {
+                UniMateTheme(false) {
+                    Box(Modifier.width(320.dp)) { PrimaryNavigation(selected = null) {} }
+                }
+            }
+        }
+        val first = compose.onNodeWithTag("primary:${primaryDestinations.first().name}")
+        val last = compose.onNodeWithTag("primary:${primaryDestinations.last().name}")
+        first.assertWidthIsAtLeast(48.dp)
+        last.assertWidthIsAtLeast(48.dp)
+        assertTrue(last.getUnclippedBoundsInRoot().top > first.getUnclippedBoundsInRoot().top)
     }
 
     @Test

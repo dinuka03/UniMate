@@ -37,7 +37,7 @@ UniMate is an offline-first Android companion for students who want to organize 
 - Resolve the outstanding historical timetable exposure under a separately approved remediation. Review all advertised refs and coordinate cleanup of caches, forks, clones and affected local refs where applicable.
 - Complete representative device coverage, particularly reboot and alarms, multi-widget lifecycle, PIN and supported biometrics, accessibility, and remaining Sinhala production strings. See the [privacy audit](PRIVACY-AUDIT.md) and [Sinhala inventory](SINHALA-LOCALIZATION-INVENTORY.md).
 - Phase 10 retains permanent signing and distribution after release readiness is approved.
-- Attendance Signature Tracking belongs to the separately approved Phase 09.1.
+- Phase 09.1 is approved for future implementation. Schedule one combined post-lecture notification at the lecture end time. Record actual attendance and signature status independently, with Sign Yes, Sign No, Pending and Not Applicable as signature outcomes. Use existing repeat reminder settings. Keep separate signature history and statistics, and preserve actual attendance when recording a signature. Integrate signature data with reports, backup, restore, exports and localization.
 
 ## Product requirements
 

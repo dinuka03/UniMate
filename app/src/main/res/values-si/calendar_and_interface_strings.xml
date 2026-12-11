@@ -58,7 +58,6 @@
     <string name="cal_catalog_local">දේශීය ගොනුව</string>
     <string name="cal_holiday_source">නිවාඩු දත්ත මූලාශ්‍රය</string>
     <string name="cal_holiday_load_failed">යෙදුම සමඟ එන නිවාඩු දත්ත පූරණය කළ නොහැක.</string>
-    <string name="app_name">UniMate</string>
     <string name="planned">සැලසුම් කර ඇත</string>
     <string name="no_value">—</string>
     <string name="date_range">%1$s – %2$s</string>

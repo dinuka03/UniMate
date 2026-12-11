@@ -60,7 +60,12 @@ class TransferTest {
                 val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
                 listOf("string", "plurals").flatMap { tag ->
                     val nodes = doc.getElementsByTagName(tag)
-                    (0 until nodes.length).map { i -> nodes.item(i).attributes.getNamedItem("name").nodeValue }
+                    (0 until nodes.length).mapNotNull { i ->
+                        val attributes = nodes.item(i).attributes
+                        val sharedDefault = folder == "values" &&
+                            attributes.getNamedItem("translatable")?.nodeValue == "false"
+                        if (sharedDefault) null else attributes.getNamedItem("name").nodeValue
+                    }
                 }
             }.toSet()
         val english = keys("values")

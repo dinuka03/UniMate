@@ -215,7 +215,7 @@ English, Sinhala and system language are selectable and persist in DataStore. Si
 
 Phase 08 fixtures include a UTF-8 CSV produced by the JVM export test. A sanitized four-page PDF preview exercised the compiled report layout through a desktop graphics adapter. Android-native rendering, Room restore round trips and biometric behavior require connected instrumentation or device verification.
 
-Phase 09 audits release readiness, hardens import, backup, PIN and notification behavior, and extends Sinhala support across core workflows. The [QA verification report](docs/QA-VERIFICATION.md) records device evidence and pending checks. See also the [release-readiness checklist](docs/RELEASE-READINESS.md) and [repository privacy audit](docs/PRIVACY-AUDIT.md). Attendance Signature Tracking is scheduled for Phase 09.1. Phase 10 covers permanent signing and final distribution after the blockers are resolved.
+Phase 09 audits release readiness, hardens import, backup, PIN and notification behavior, and extends Sinhala support across core workflows. The [QA verification report](docs/QA-VERIFICATION.md) records device evidence and pending checks. The [release-readiness checklist](docs/RELEASE-READINESS.md) and [privacy remediation approval request](docs/PRIVACY-REMEDIATION-APPROVAL.md) track the remaining release blockers. Attendance Signature Tracking is scheduled for Phase 09.1. Phase 10 covers permanent signing and final distribution after approval.
 
 ## Measure the release APK
 

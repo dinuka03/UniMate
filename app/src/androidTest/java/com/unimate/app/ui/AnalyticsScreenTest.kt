@@ -41,12 +41,15 @@ class AnalyticsScreenTest {
 
     @Test fun compactChartLegendDrillsIntoConfirmedRecords() {
         var result: ReportLink?=null
+        val fixture = state()
         compose.setContent { UniMateTheme(true) {
             Box(Modifier.width(300.dp)) {
-                AnalyticsScreen(state(),null,{result=it},{_,_->},{_,_->},{})
+                AnalyticsScreen(fixture,null,{result=it},{_,_->},{_,_->},{})
             }
         } }
         val page=compose.onNodeWithTag("reports:content")
+        page.performScrollToIndex(1)
+        awaitAttendance("50%")
         page.performScrollToNode(hasText("Attendance composition"))
         page.performScrollToNode(hasText("Attended",substring=false))
         compose.onNodeWithText("Attended",substring=false).performClick()
@@ -75,5 +78,15 @@ class AnalyticsScreenTest {
         }
         page.performScrollToNode(hasText("100%"))
         compose.onNodeWithText("100%",substring=false).assertExists()
+    }
+
+    private fun awaitAttendance(percentage: String) {
+        try {
+            compose.waitUntil(15_000) {
+                compose.onAllNodesWithText(percentage, substring = false).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (error: ComposeTimeoutException) {
+            throw AssertionError(compose.onRoot(useUnmergedTree = true).printToString(), error)
+        }
     }
 }

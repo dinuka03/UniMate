@@ -32,7 +32,7 @@ internal fun PrimaryNavigation(
     BoxWithConstraints(
         modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
-        val largeText = LocalDensity.current.fontScale >= 1.35f
+        val largeText = LocalDensity.current.fontScale >= 1.30f
         val rows = if (maxWidth < 288.dp || (largeText && maxWidth < 420.dp)) {
             primaryDestinations.chunked(3)
         } else {

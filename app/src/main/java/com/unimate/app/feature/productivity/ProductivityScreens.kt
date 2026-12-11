@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,12 +33,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private val suggestions = listOf("What is my next lecture?", "What is my overall attendance?", "When is my next exam?",
-    "Which tasks are overdue?", "What events do I have tomorrow?")
+private val suggestions = listOf(
+    R.string.assistant_next_lecture, R.string.assistant_overall_attendance, R.string.assistant_next_exam,
+    R.string.assistant_overdue_tasks, R.string.assistant_tomorrow_events,
+)
 
 @Composable
 fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLink) -> Unit) {
     val sinhala = LocalConfiguration.current.locales[0].language == "si"
+    val unavailable = stringResource(R.string.assistant_unavailable)
+    val readFailed = stringResource(R.string.assistant_read_failed)
     var question by rememberSaveable { mutableStateOf("") }
     var messages by remember { mutableStateOf<List<Pair<String, AssistantAnswer>>>(emptyList()) }
     val scope = rememberCoroutineScope()
@@ -52,11 +57,11 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
             try {
                 val data = withTimeoutOrNull(5_000) { load() }
                 val answer = data?.let { answerQuestion(query, it, System.currentTimeMillis(), sinhala) }
-                    ?: AssistantAnswer("Local records are temporarily unavailable.")
+                    ?: AssistantAnswer(unavailable)
                 messages = (messages + (query to answer)).takeLast(40)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                messages = (messages + (query to AssistantAnswer("Could not read local records."))).takeLast(40)
+                messages = (messages + (query to AssistantAnswer(readFailed))).takeLast(40)
             } finally { sending = false }
         }
     }
@@ -78,7 +83,8 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
                     Text(stringResource(R.string.assistant_prompt),
                         style = MaterialTheme.typography.titleMedium)
                     Column {
-                        suggestions.forEach { suggestion ->
+                        suggestions.forEach { resource ->
+                            val suggestion = stringResource(resource)
                             SuggestionChip(enabled = !sending, onClick = { send(suggestion) }, label = { Text(suggestion) })
                         }
                     }
@@ -93,7 +99,15 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
                     Panel {
                         Text(result.text)
                         result.link?.let { link ->
-                            TextButton(onClick = { navigate(link) }) { Text("Open ${link.name}") }
+                            val title = stringResource(when (link) {
+                                AssistantLink.Timetable -> R.string.nav_timetable
+                                AssistantLink.Reports -> R.string.nav_reports
+                                AssistantLink.Planner -> R.string.qa_academic_planner
+                                AssistantLink.Calendar -> R.string.calendar_title
+                            })
+                            TextButton(onClick = { navigate(link) }) {
+                                Text(stringResource(R.string.assistant_open_destination, title))
+                            }
                         }
                     }
                 }
@@ -120,12 +134,16 @@ fun ProductivityHome(repository: CalendarRepository, term: Long?, now: LocalDate
     val nextAssignment = open.firstOrNull { it.due >= now && it.details.category == EventCategory.ASSIGNMENT }
     Panel {
         nextExam?.let {
-            SettingsRow("Upcoming exam · ${it.details.title}", it.details.startDate.toString(), R.drawable.ic_exam) { openTask(it.id) }
+            SettingsRow(stringResource(R.string.planner_upcoming_exam, it.details.title), it.details.startDate.toString(), R.drawable.ic_exam) { openTask(it.id) }
         }
         nextAssignment?.let {
-            SettingsRow("Next assignment · ${it.details.title}", it.due.toLocalDate().toString(), R.drawable.ic_assignment) { openTask(it.id) }
+            SettingsRow(stringResource(R.string.planner_next_assignment, it.details.title), it.due.toLocalDate().toString(), R.drawable.ic_assignment) { openTask(it.id) }
         }
-        SettingsRow(stringResource(R.string.qa_academic_planner), tasks?.let { "${open.size} open academic tasks" }, R.drawable.ic_calendar) { showPlanner(TaskView.Open) }
+        SettingsRow(
+            stringResource(R.string.qa_academic_planner),
+            tasks?.let { pluralStringResource(R.plurals.planner_open_tasks, open.size, open.size) },
+            R.drawable.ic_calendar,
+        ) { showPlanner(TaskView.Open) }
         SettingsRow(stringResource(R.string.qa_unimate_assistant), icon = R.drawable.ic_unimate_brand, onClick = assistant)
     }
 }
@@ -134,26 +152,30 @@ fun ProductivityHome(repository: CalendarRepository, term: Long?, now: LocalDate
 fun WidgetsScreen() {
     val context = LocalContext.current
     val manager = remember(context) { AppWidgetManager.getInstance(context) }
-    var request by remember { mutableStateOf<String?>(null) }
+    var request by remember { mutableStateOf<Int?>(null) }
     ScreenContent {
         Text(stringResource(R.string.qa_add_a_unimate_widget_from_your))
         StudentWidget.entries.forEach { kind ->
             Panel {
-                Text(kind.title, style = MaterialTheme.typography.titleLarge)
-                Text(when (kind) {
-                    StudentWidget.Next -> "Next applicable lecture and time remaining."
-                    StudentWidget.Today -> "Today’s lecture times and pending confirmations."
-                    StudentWidget.Attendance -> "Active semester attendance and target."
-                })
+                Text(stringResource(when (kind) {
+                    StudentWidget.Next -> R.string.widget_next
+                    StudentWidget.Today -> R.string.widget_today
+                    StudentWidget.Attendance -> R.string.widget_attendance
+                }), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(when (kind) {
+                    StudentWidget.Next -> R.string.widget_next_description
+                    StudentWidget.Today -> R.string.widget_today_description
+                    StudentWidget.Attendance -> R.string.widget_attendance_description
+                }))
                 if (manager.isRequestPinAppWidgetSupported) {
                     OutlinedButton(onClick = {
                         request = if (manager.requestPinAppWidget(ComponentName(context, kind.receiver), null, null))
-                            "Confirm placement in your launcher." else "Open your launcher’s widget picker to add this widget."
+                            R.string.widget_confirm_placement else R.string.widget_picker_fallback
                     }) { Text(stringResource(R.string.release_ui_add_widget)) }
                 }
             }
         }
-        request?.let { Text(it) }
+        request?.let { Text(stringResource(it)) }
         Text(stringResource(R.string.qa_tap_the_refresh_icon_to_request))
     }
 }

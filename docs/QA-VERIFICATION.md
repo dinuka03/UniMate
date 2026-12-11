@@ -8,6 +8,7 @@
 | High | Deeply nested backup JSON could reach the recursive Android parser. Unverified recovery writes could let restore proceed with no readable fallback. | Added strict UTF-8 decoding and a nesting limit before parsing, limited password arguments before PBKDF2, and verified both persisted recovery copies before replacing data. |
 | High | PIN throttling used the wall clock. Changing the time could shorten the waiting period. | Uses persisted monotonic deadlines and a boot identifier. A reboot starts the current penalty again. The PIN still uses a salted PBKDF2 verifier. |
 | High | A stale notification action could be accepted for a record already marked obsolete if its stamp and question returned. Restoring could also let a queued observer snapshot reconcile the previous dataset. | Stamped actions require the currently pending delivery. Restore invalidates pre-restore observer generations and reconciles the replacement before releasing the scheduler lock. |
+| High | The Sinhala Export Reports route crashed while registering its Android document picker. The language override supplied a configuration context without the activity-result registry owner. | MainActivity supplies its registry owner explicitly to the localized composition. The regression opens the real export route after selecting Sinhala in app preferences. |
 | Medium | PDF import did not validate the resolved stream endpoint and repeatedly built width maps through font aliases. | Rejects invalid stream bounds, missing lengths and unsupported filter configurations, bounds font mapping work, and checks cancellation during module extraction. Grid lookup avoids multiple filtered lists per mark. |
 | Medium | Widget updates formatted equivalent data once per installed instance. Several titles and dynamic values were displayed in English on Sinhala settings. | Reuses content for equivalent widget capacities. Added localized widget values, notification questions and actions, Assistant responses, and common screen text. |
 | Medium | Sinhala language support still includes fallback English in production UI and notification bodies. | Open. See the explicit source inventory and checklist. |
@@ -47,12 +48,49 @@ A targeted OSV Maven check reported no matches for AGP 8.7.3, Kotlin stdlib 2.1.
 - An API 35 debug cold start reported 6,690 ms while host builds were running and Wi-Fi and mobile data were disabled. Pixel Launcher and System UI also showed ANR dialogs on the emulator. This single observation does not establish production startup performance. The second launch reused the active activity, so it yielded no warm-start sample. Widget battery usage, production memory and release build startup remain unmeasured.
 - The final debug APK reported 7,852 ms for one cold start and 300 ms when bringing the existing task to the foreground. These are emulator observations. A warm-start sample and a controlled benchmark remain open.
 - Sinhala onboarding glyphs and labels rendered without visible clipping at the default font scale in the [final APK capture](../app/build/outputs/phase09-qa/sinhala-final-api35.png). The earlier offline capture includes the emulator's Pixel Launcher ANR overlay. The 81 additional localized workflow labels and the sampled UI coverage leave broader Sinhala acceptance open.
-- The [Sinhala Home screen at 130% font scale](../app/build/outputs/phase09-qa/sinhala-font-scale-130-api35.png) showed the import prompt wrapping across lines. Some bottom-tab words wrapped awkwardly and the Planner task count remained in English. These are confirmed UI gaps. TalkBack, landscape and other form factors remain open.
+- The checkpoint's [Sinhala Home screen at 130% font scale](../app/build/outputs/phase09-qa/sinhala-font-scale-130-api35.png) showed awkward navigation wrapping and an English Planner count. The following build changed the compact navigation to two rows at 130% and the Planner count to a locale-aware plural. Its [Sinhala UI hierarchy](../app/build/outputs/phase09-qa/ui-check.xml) records six Sinhala navigation labels in two rows. The Planner row was below the visible content in that capture.
 - With Android notification permission denied, tapping **Send test notification** displayed **Allow notifications first**. After granting permission on the disposable AVD, Android recorded UniMate's private test notification on the events channel. Settings displayed the inexact-delivery status with exact alarm access absent. This verifies the permission flow and immediate posting. Scheduled fallback delivery remains open.
 - All three widgets were pinned through the actual launcher confirmation on the API 35 AVD. The Android app-widget service reported one bound instance of each provider before a real emulator reboot and again after launcher initialization. The [launcher capture](../app/build/outputs/phase09-qa/three-widgets-api35.png) shows Attendance Overview's empty state. Long-term updates, resize, multi-instance behavior within each provider, privacy mode and representative launcher coverage remain open.
 - The private timetable check remains local. It matched 19 sessions, 11 module records, seven online sessions and four alternating rules. No extracted timetable rows are included in the evidence.
+- On 11 December 2026, Android's create-document picker saved a 2,402-byte disposable backup into Downloads. The open-document picker reopened the file, and UniMate displayed the validated creation time and current and backup counts. The backup share sheet offered one file and was dismissed. These observations cover the Android picker and chooser integration. The isolated instrumentation fixture covers data replacement and interrupted recovery.
+- After the localized registry fix, Sinhala Export Reports opened through Settings. The app generated a disposable PDF and Android's chooser displayed the PDF filename. The chooser was dismissed. [Original failure](../app/build/outputs/phase09-qa/resumed-localized-export-crash.txt) · [PDF share after the fix](../app/build/outputs/phase09-qa/resumed-fixed-pdf-sharesheet.xml)
+- The final APK saved a 60-byte empty attendance CSV to Downloads through Android's create-document picker and displayed **Report saved**. Android's share chooser also displayed the generated CSV filename. The chooser was dismissed. [CSV save confirmation](../app/build/outputs/phase09-qa/resumed-final-csv-saved.xml) · [CSV share chooser](../app/build/outputs/phase09-qa/resumed-final-csv-sharesheet.xml)
+- With a temporary device credential on the disposable AVD, the app saved a separate fixture PIN and relocked immediately on backgrounding. The notification deep link displayed the lock screen, an incorrect PIN produced the authentication error, and the correct PIN opened Notification Center. Android's window dump confirmed `FLAG_SECURE` on the activity. The app also opened Android's device-credential prompt. [Lock screen evidence](../app/build/outputs/phase09-qa/resumed-pin-deep-link.xml) · [Authenticated destination](../app/build/outputs/phase09-qa/resumed-pin-unlocked.xml)
+- Cancelling Android's device-credential prompt left UniMate locked. A second request with the correct disposable device PIN unlocked the app and returned to Privacy and security. The test removed both temporary PINs. [Cancelled prompt](../app/build/outputs/phase09-qa/resumed-credential-cancelled.xml) · [Successful device credential](../app/build/outputs/phase09-qa/resumed-credential-result.xml)
+- The completion APK repeated notification permission denial and immediate delivery after grant. With a synthetic empty-day morning summary due at 09:34, Android registered an inexact alarm with a nonzero delivery window. Granting exact alarm access registered a zero-window wakeup for 09:34 and a separate inexact backup for 09:35. [Inexact alarm](../app/build/outputs/phase09-qa/resumed-scheduled-inexact.txt) · [Exact and backup alarms](../app/build/outputs/phase09-qa/resumed-scheduled-exact.txt)
+- Android reported deep Doze `IDLE` before the scheduled alarm and again when the `morning/2026-12-11` notification was observed at 09:34:04. The notification used the summaries channel. The inexact backup was scheduled for 09:35. [Doze delivery log](../app/build/outputs/phase09-qa/resumed-doze-delivery.txt)
+- The Pixel Launcher accepted two Next Lecture widgets and one each of Today’s Timetable and Attendance Overview on the completion APK. The app-widget service reported four bound instances. The refresh control on Attendance Overview remained usable, and enabling widget privacy replaced the empty-state content in both visible providers with **Academic details hidden**. [Launcher bindings](../app/build/outputs/phase09-qa/resumed-widget-bindings.txt) · [Private widget capture](../app/build/outputs/phase09-qa/resumed-widget-hidden.png)
+- At 130% font scale on the completion APK, all six Sinhala navigation labels were readable in two portrait rows and one landscape row. Scrolling Home exposed the localized Planner count `විවෘත අධ්‍යයන කාර්ය 0ක්` in both orientations. The same walkthrough exposed English fallback in the Home date and reminder panel. [Portrait Planner](../app/build/outputs/phase09-qa/resumed-sinhala-planner-count.png) · [Landscape Planner](../app/build/outputs/phase09-qa/resumed-sinhala-landscape-130.png)
+- TalkBack enabled touch exploration and visibly focused the Notification Center back button in Sinhala on API 35. The headless AVD had audio disabled. The 100% portrait capture still shows a split Sinhala Timetable label in the single-row navigation. [TalkBack focus](../app/build/outputs/phase09-qa/resumed-talkback-app-focus.png) · [100% text-scale capture](../app/build/outputs/phase09-qa/resumed-talkback-unimate-focus.png)
+- Changing the AVD time zone from Colombo to Kathmandu advanced the two alarm epochs by 15 minutes while preserving their intended local midnight and 00:01 times. The test restored the original time zone. [Time-zone reconciliation](../app/build/outputs/phase09-qa/resumed-alarm-timezone.txt)
+- Revoking exact alarm access left the inexact backup registered. After a real AVD reboot, all four widget bindings survived and the app re-registered the next inexact wakeup before UniMate was opened manually. The first post-boot sample showed no app wakeup. The next sample, after launcher initialization, showed the registered alarm. [Revocation evidence](../app/build/outputs/phase09-qa/resumed-exact-revoked.txt) · [Post-boot alarm](../app/build/outputs/phase09-qa/resumed-reboot-delayed-alarm.txt) · [Post-boot widget bindings](../app/build/outputs/phase09-qa/resumed-widget-post-reboot.txt)
+- Android removed the inexact wakeup after `am force-stop`. Launching the app again registered a wakeup for the same time. [Force-stop and relaunch evidence](../app/build/outputs/phase09-qa/resumed-force-stop-alarms.txt)
+- After reboot, Today’s Timetable and Attendance Overview kept their privacy setting and rendered the hidden state in Sinhala. Pixel Launcher resized Attendance Overview from four columns to three, and tapping it opened Analytics. [Resized widget](../app/build/outputs/phase09-qa/resumed-widget-resized.png) · [Widget destination hierarchy](../app/build/outputs/phase09-qa/resumed-widget-attendance-opened.xml)
 
-## Final build and automated checks
+## Completion build and automated checks
+
+On 11 December 2026, the six-task offline run finished successfully in 2 minutes 32 seconds using the installed Android SDK, the disposable API 35 AVD and its existing debug key. The run reused the JVM results from the preceding run on the same app source. The build used the AVD’s Android user directory and in-process Kotlin compilation after earlier Android SDK and Kotlin daemon configuration errors. [Final six-task Gradle log](../app/build/outputs/phase09-qa/resumed-six-task-verified.log)
+
+| Task | Result |
+| --- | --- |
+| `assembleDebug` | PASS |
+| `testDebugUnitTest` | PASS. 88 tests, zero failures, errors or skips. |
+| `lintDebug` | PASS. 0 errors, 7 warnings and 4 informational findings. |
+| `assembleRelease` | PASS. R8 and resource shrinking ran. |
+| `assembleDebugAndroidTest` | PASS |
+| `connectedDebugAndroidTest` | PASS. 33 tests, zero failures, errors or skips. |
+
+The four added Android checks verify English and Sinhala Planner quantity resources, the two-row navigation layout with 48 dp minimum touch width at 320 dp and 130% text scale, routing for all five Sinhala Assistant suggestions, and the real Sinhala export route. The prior 29 instrumentation tests passed. During retries, the compact analytics legend test reached a loading state before its chart was available. The final version uses a stable fixture and waits for the attendance summary before asserting the chart and its drilldown. The existing live correction test retains its original assertions. The warnings comprise six dependency advisories and one adaptive-icon version qualifier. Four Compose state-boxing findings are informational. [Earlier successful 32-test run](../app/build/outputs/phase09-qa/resumed-six-task-final.log) · [Intermediate retry](../app/build/outputs/phase09-qa/resumed-six-task-acceptance.log)
+
+| APK | Bytes |
+| --- | ---: |
+| Debug | 13,763,498 |
+| Unsigned optimized release | 2,404,440 |
+| Debug instrumentation | 1,255,928 |
+
+The unsigned release is 12,595,560 bytes below the 15,000,000-byte limit. All three rebuilt APKs passed the entry-name and private-PDF size/SHA-256 scan. The app APKs declare min SDK 26 and target SDK 35, with Android notifications, biometrics, exact alarms, boot reception and an internal receiver permission. Internet and broad storage permissions are absent. [Packaged manifest and artifact scan](../app/build/outputs/phase09-qa/resumed-apk-audit-localized-picker.txt)
+
+## Checkpoint build and automated checks
 
 All six Gradle tasks passed in the same verification run. The full log is `app/build/outputs/phase09-qa/verification-api35.log`.
 
@@ -80,13 +118,40 @@ The unsigned release APK is 12,603,704 bytes below the 15,000,000-byte limit. Al
 ## Manual verification still required before release
 
 1. Use disposable fixtures on API 26, API 33 and API 34 as well as the API 35 test target. Verify launcher widget installation, resizing, multi-instance behavior, privacy mode and restart recovery on representative devices.
-2. Test reminder permission denial, exact access revocation, force-stop, clock and timezone changes, Doze and reboot. Confirm reminders resume under the applicable Android rules and that ignored actions never create an absence.
-3. Check secure device authentication, enrollment/cancellation, app lock timeouts, notification deep links, recent thumbnails and export pickers. Exercise backup save/share and restore with less storage and revoked file-provider access.
+2. Repeat the API 35 alarm checks on representative devices. Measure timed fallback and repeats, and confirm ignored system notifications preserve attendance.
+3. Complete biometric enrollment and authentication, longer app lock timeouts, and recent-task thumbnail inspection on representative devices. Exercise backup save/share and restore with less storage and revoked file-provider access.
 4. Run Sinhala and English with larger fonts, TalkBack, landscape and compact screens. Inspect the report renderer and document unsupported layouts or remaining English text.
 5. Clear the release blockers in the checklist. Keep signing, final distribution and release tagging for Phase 10.
 
 ## Git handoff
 
-The approved Phase 08 hash `2414e8afbc0e451b20e413be2562b8a8edb95908` is the live `origin/develop` tip and the local base of `feature/testing-optimization`. Phase 09 has verified build and test results with open acceptance work. The changes remain in the local working tree with an empty index. No Phase 09 commit or push was made. Historical PDF cleanup requires separate approval.
+The approved Phase 08 hash `2414e8afbc0e451b20e413be2562b8a8edb95908` is the live `origin/develop` tip and the local base of `feature/testing-optimization`. The accepted verification milestone is preserved in local checkpoint `4d042e4524ee89073acd643dc2af56f929ac621b`. Historical PDF cleanup requires separate approval.
+
+## Startup investigation
+
+Activity startup waits for settings before dismissing the splash screen and gates access to data on completion of restore recovery. Restore journal recovery, widget observation, legacy attendance reconciliation and reminder observation run in the application's IO scope. PIN preference state is read before unlocking the activity. The previous single cold observations overlapped host compilation and emulator system ANRs, so they do not isolate an application bottleneck. Keep the recovery and authentication gates until controlled measurements identify where time is spent.
+
+On 11 December 2026, the previously verified debug APK was sampled on the disposable API 35 AVD before starting Gradle. `am start -S -W` reported three `COLD` launches. Back followed by `am start -W` reported three `WARM` launches. The only other Java process increased by about 0.06 CPU seconds over the sampling interval. These are activity launch times from Android's `TotalTime` field. [Raw startup log](../app/build/outputs/phase09-qa/resumed-startup-baseline.txt)
+
+| Launch state | Samples (ms) | Median (ms) |
+| --- | --- | --- |
+| Cold | 4,811, 16,159, 14,530 | 14,530 |
+| Warm | 1,662, 6,420, 2,364 | 2,364 |
+
+The debug APK from the successful 32-test run was measured after onboarding, with the empty Home screen as its launch destination. The idle Gradle daemon used about 0.11 CPU seconds during this set. [Pre-picker-fix startup log](../app/build/outputs/phase09-qa/resumed-startup-final.txt)
+
+| Launch state | Samples (ms) | Median (ms) |
+| --- | --- | --- |
+| Cold | 3,492, 3,243, 3,861 | 3,492 |
+| Warm | 1,663, 1,771, 2,306 | 1,771 |
+
+The final debug APK was sampled after the 33-test run completed and after onboarding. The idle Gradle daemon used 0.25 CPU seconds during the measurement. [Final startup log](../app/build/outputs/phase09-qa/resumed-startup-localized-picker.txt)
+
+| Launch state | Samples (ms) | Median (ms) |
+| --- | --- | --- |
+| Cold | 6,719, 4,752, 5,578 | 5,578 |
+| Warm | 1,696, 1,967, 2,153 | 1,967 |
+
+The wider variation across these API 35 emulator runs remains unexplained. Production and optimized-release startup remain unmeasured.
 
 [Repository privacy audit and proposed remediation](PRIVACY-AUDIT.md) · [Release readiness checklist](RELEASE-READINESS.md)

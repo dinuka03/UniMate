@@ -1,4 +1,23 @@
 <resources>
+    <string name="assistant_next_lecture">What is my next lecture?</string>
+    <string name="assistant_overall_attendance">What is my overall attendance?</string>
+    <string name="assistant_next_exam">When is my next exam?</string>
+    <string name="assistant_overdue_tasks">Which tasks are overdue?</string>
+    <string name="assistant_tomorrow_events">What events do I have tomorrow?</string>
+    <string name="assistant_unavailable">Local records are temporarily unavailable.</string>
+    <string name="assistant_read_failed">Could not read local records.</string>
+    <string name="assistant_open_destination">Open %1$s</string>
+    <string name="planner_upcoming_exam">Upcoming exam · %1$s</string>
+    <string name="planner_next_assignment">Next assignment · %1$s</string>
+    <string name="widget_next_description">Next applicable lecture and time remaining.</string>
+    <string name="widget_today_description">Today’s lecture times and pending confirmations.</string>
+    <string name="widget_attendance_description">Active semester attendance and target.</string>
+    <string name="widget_confirm_placement">Confirm placement in your launcher.</string>
+    <string name="widget_picker_fallback">Open your launcher’s widget picker to add this widget.</string>
+    <plurals name="planner_open_tasks">
+        <item quantity="one">%d open academic task</item>
+        <item quantity="other">%d open academic tasks</item>
+    </plurals>
     <string name="qa_search_attendance">Search attendance</string>
     <string name="qa_upcoming_scheduled_sessions">Upcoming scheduled sessions</string>
     <string name="qa_scheduled">Scheduled</string>
