@@ -30,7 +30,14 @@ data class OverrideEntity(@PrimaryKey val occurrenceId: String,val semesterId: L
     val newStart: String,val newEnd: String,val delivery: String,val cancelled: Boolean,val note: String)
 
 data class ScheduledRow(val occurrenceId: String,val semesterId: Long,val originalDay: String,@Embedded val rule: SessionRule,
-    val changedDay: String?,val newStart: String?,val newEnd: String?,val delivery: String?,val cancelled: Boolean?,val note: String?,val moduleId: Long = 0)
+    val changedDay: String?,val newStart: String?,val newEnd: String?,val delivery: String?,val cancelled: Boolean?,val note: String?,val moduleId: Long = 0,
+    val versionId: Long = 0)
+
+private const val SCHEDULE_ROWS =
+    "SELECT o.occurrenceId,v.semesterId,o.originalDay,r.*,x.day AS changedDay,x.newStart,x.newEnd,x.delivery,x.cancelled,x.note " +
+        "FROM lecture_occurrences o JOIN session_rules r ON r.versionId=o.versionId AND r.ruleId=o.ruleId " +
+        "JOIN timetable_versions v ON v.id=r.versionId LEFT JOIN schedule_overrides x ON x.occurrenceId=o.occurrenceId " +
+        "WHERE (:id IS NULL OR v.semesterId=:id)"
 
 @Dao
 interface ScheduleDao {
@@ -59,9 +66,10 @@ interface ScheduleDao {
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun occurrences(rows: List<OccurrenceEntity>)
     @Upsert suspend fun saveOverride(row: OverrideEntity)
     @RewriteQueriesToDropUnusedColumns
-    @Query("SELECT o.occurrenceId,v.semesterId,o.originalDay,r.*,x.day AS changedDay,x.newStart,x.newEnd,x.delivery,x.cancelled,x.note " +
-        "FROM lecture_occurrences o JOIN session_rules r ON r.versionId=o.versionId AND r.ruleId=o.ruleId " +
-        "JOIN timetable_versions v ON v.id=r.versionId LEFT JOIN schedule_overrides x ON x.occurrenceId=o.occurrenceId " +
-        "WHERE (:id IS NULL OR v.semesterId=:id) ORDER BY COALESCE(x.day,o.originalDay),COALESCE(x.newStart,r.start),r.code")
+    @Query(SCHEDULE_ROWS + " ORDER BY COALESCE(x.day,o.originalDay),COALESCE(x.newStart,r.start),r.code")
     fun schedule(id: Long?): Flow<List<ScheduledRow>>
+
+    @RewriteQueriesToDropUnusedColumns
+    @Query(SCHEDULE_ROWS + " AND (:occurrenceId IS NULL OR o.occurrenceId=:occurrenceId)")
+    suspend fun currentRows(id: Long?, occurrenceId: String?): List<ScheduledRow>
 }

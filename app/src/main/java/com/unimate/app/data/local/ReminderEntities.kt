@@ -35,6 +35,8 @@ data class ReminderDelivery(
 @Dao
 interface ReminderDao {
     @Query("SELECT * FROM lecture_responses") suspend fun responses(): List<LectureResponse>
+    @Query("SELECT * FROM lecture_responses WHERE availability='cancelled'")
+    suspend fun cancelledResponses(): List<LectureResponse>
     @Query("SELECT * FROM lecture_responses") fun observeResponses(): Flow<List<LectureResponse>>
     @Query("SELECT * FROM lecture_responses r WHERE NOT EXISTS (SELECT 1 FROM attendance_history h WHERE h.occurrenceId=r.occurrenceId)")
     suspend fun unauditedResponses(): List<LectureResponse>

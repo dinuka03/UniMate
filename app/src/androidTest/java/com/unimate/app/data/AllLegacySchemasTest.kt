@@ -17,8 +17,8 @@ class AllLegacySchemasTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    @Test fun populatedVersionsOneThroughFiveUpgradeToSix() {
-        for (version in 1..5) verifyUpgrade(version)
+    @Test fun populatedVersionsOneThroughSixUpgradeWithoutInferredSignatures() {
+        for (version in 1..6) verifyUpgrade(version)
     }
 
     private fun verifyUpgrade(version: Int) {
@@ -57,7 +57,8 @@ class AllLegacySchemasTest {
             val room = Room.databaseBuilder(context, UniMateDatabase::class.java, name).addMigrations(MIGRATION_1_2).build()
             try {
                 val upgraded = room.openHelper.writableDatabase
-                assertEquals("version from $version", 6, upgraded.version)
+                assertEquals("version from $version", 7, upgraded.version)
+                assertEquals("signatures from $version", "0", scalar(upgraded, "SELECT count(*) FROM signature_history"))
                 upgraded.query("PRAGMA foreign_key_check").use { assertFalse("foreign keys from $version", it.moveToFirst()) }
                 assertEquals("Current fixture", scalar(upgraded, "SELECT name FROM semesters WHERE id=10"))
                 assertEquals("Archived fixture", scalar(upgraded, "SELECT name FROM semesters WHERE id=11"))

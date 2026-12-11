@@ -15,6 +15,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 
 data class LectureOccurrence(val row: ScheduledRow,val day: LocalDate,val start: String,val end: String,
@@ -58,6 +59,12 @@ class ScheduleRepository(private val db: UniMateDatabase, private val calendar: 
         val impacts = events.filter { it.details.lectureImpact != LectureImpact.UNSPECIFIED }
         rows.map { resolveOccurrence(it,impacts) }
     }.flowOn(Dispatchers.Default)
+    internal suspend fun currentOccurrences(semesterId: Long?, occurrenceId: String? = null): List<LectureOccurrence> {
+        val rows = dao.currentRows(semesterId, occurrenceId)
+        if (rows.isEmpty()) return emptyList()
+        val impacts = calendar.observeSaved().first().filter { it.details.lectureImpact != LectureImpact.UNSPECIFIED }
+        return rows.map { resolveOccurrence(it, impacts) }
+    }
     suspend fun versions(id: Long) = dao.versions(id)
     suspend fun draft(id: Long, version: Long? = null): ScheduleDraft = db.withTransaction {
         val sem = requireNotNull(dao.semester(id))

@@ -7,6 +7,7 @@ import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.SettingsRepository
 import com.unimate.app.data.repository.SemesterRepository
+import com.unimate.app.data.repository.SignatureRepository
 import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.feature.reminder.AndroidReminders
 import com.unimate.app.feature.reminder.ReminderEngine
@@ -41,6 +42,7 @@ class UniMateApplication : Application() {
     val scheduleRepository by lazy { com.unimate.app.data.repository.ScheduleRepository(database,calendarRepository) }
     val analyticsPreferences by lazy { com.unimate.app.data.repository.AnalyticsPreferences(this) }
     val attendanceRepository by lazy { com.unimate.app.data.repository.AttendanceRepository(database, scheduleRepository) }
+    val signatureRepository by lazy { SignatureRepository(database, scheduleRepository) }
     val semesterRepository by lazy { SemesterRepository(database.semesterDao()) }
     val settingsRepository by lazy { SettingsRepository(this) }
     val calendarRepository by lazy { CalendarRepository(database) }

@@ -34,13 +34,15 @@ interface SemesterDao {
 @Database(
     entities = [SemesterEntity::class, HolidayCatalogEntity::class, CalendarEventEntity::class,
         VersionEntity::class,ModuleEntity::class,RuleEntity::class,OccurrenceEntity::class,OverrideEntity::class,
-        LectureResponse::class, ReminderDelivery::class, AttendanceRevision::class],
-    version = 6,
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6)],
+        LectureResponse::class, ReminderDelivery::class, AttendanceRevision::class, SignatureRevision::class],
+    version = 7,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)],
     exportSchema = true,
 )
 abstract class UniMateDatabase : RoomDatabase() {
     abstract fun attendanceDao(): AttendanceDao
+    abstract fun signatureDao(): SignatureDao
     abstract fun reminderDao(): ReminderDao
     abstract fun scheduleDao(): ScheduleDao
     abstract fun semesterDao(): SemesterDao
