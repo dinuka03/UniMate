@@ -19,7 +19,7 @@
     <string name="private_widget">අධ්‍යයන විස්තර සඟවා ඇත</string>
     <string name="open_unimate">UniMate විවෘත කරන්න</string>
     <string name="language_system">පද්ධති භාෂාව</string>
-    <string name="language_coverage">තෝරාගත් ලේබල සිංහලෙන් පෙන්වයි. සමහර තිර, වාර්තා සහ සහායක පිළිතුරු ඉංග්‍රීසියෙන් පෙන්වයි.</string>
+    <string name="language_coverage">පද්ධති භාෂාව තෝරාගත් විට උපාංගයේ භාෂාව යෙදේ. සුරැකි නම් සහ සටහන් මුල් පෙළින් පවතී.</string>
     <string name="about_phase8">UniMate අන්තර්ජාලය නොමැතිව ක්‍රියා කරයි. ඔබ ගොනුවක් බෙදා නොගතහොත් අධ්‍යයන දත්ත උපාංගයේ පවතී. දැනුම්දීම් ප්‍රමාද විය හැක.</string>
     <string name="about_source">මූලාශ්‍ර කේතය සහ නිවේදන</string>
     <string name="nav_home">මුල් පිටුව</string>

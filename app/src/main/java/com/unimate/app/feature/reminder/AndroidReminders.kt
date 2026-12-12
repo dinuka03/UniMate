@@ -179,8 +179,11 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
             notifications.cancel(GroupId)
     }
 
-    fun test(): Boolean = post(Candidate("test", ReminderKind.Event,
-        "UniMate test notification", "Android notification delivery is enabled.", null), 0, false, false)
+    fun test(): Boolean {
+        val language = context.localized((context.applicationContext as? UniMateApplication)?.languageOverride)
+        return post(Candidate("test", ReminderKind.Event, language.getString(R.string.reminder_test_title),
+            language.getString(R.string.reminder_test_body), null), 0, false, false)
+    }
 
     fun makeChannels(language: Context = context) {
         notifications.createNotificationChannels(listOf(

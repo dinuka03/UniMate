@@ -52,10 +52,11 @@ import java.time.Month
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 
+@Composable
 internal fun monthLabel(month: YearMonth): String =
-    month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+    month.format(DateTimeFormatter.ofPattern("LLLL yyyy", LocalConfiguration.current.locales[0]))
 
 @Composable
 internal fun MonthGrid(
@@ -79,7 +80,7 @@ internal fun MonthGrid(
             }
         }
     }
-    val locale = Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val digits = remember(locale) { NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false } }
     Row(Modifier.fillMaxWidth()) {
         DayOfWeek.entries.forEach { weekday ->
@@ -180,7 +181,7 @@ internal fun MonthPicker(month: YearMonth, onDismiss: () -> Unit, onSelect: (Yea
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CalendarChoice(stringResource(R.string.cal_pick_month), Month.entries, pickedMonth, { pickedMonth = it }) {
-                    it.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())
+                    it.getDisplayName(TextStyle.FULL_STANDALONE, LocalConfiguration.current.locales[0])
                 }
                 OutlinedTextField(
                     yearText, { if (it.length <= 4 && it.all(Char::isDigit)) yearText = it },

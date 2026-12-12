@@ -49,7 +49,8 @@ fun ReportsScreen(onCalculator: () -> Unit, report: AttendanceReport? = null,
         SelectionPills(ReportView.entries, view, { view = it }) { stringResource(it.label) }
         StatisticsGrid(
             listOf(
-                Stat(R.drawable.ic_reports, if (totals != null) "Confirmed attendance" else stringResource(R.string.stat_overall), totals?.displayPercentage() ?: report?.let { stringResource(R.string.reports_percent_value, it.percentage) }),
+                Stat(R.drawable.ic_reports, stringResource(if (totals != null) R.string.qa_confirmed_attendance else R.string.stat_overall),
+                    totals?.displayPercentage() ?: report?.let { stringResource(R.string.reports_percent_value, it.percentage) }),
                 Stat(R.drawable.ic_check, stringResource(R.string.stat_attended), (totals?.attended ?: report?.attended)?.toString(), AttendanceStatus.ATTENDED),
                 Stat(R.drawable.ic_close, stringResource(R.string.stat_absent), (totals?.absent ?: report?.absent)?.toString(), AttendanceStatus.ABSENT),
                 Stat(R.drawable.ic_calendar, stringResource(R.string.stat_cancelled), (totals?.cancelled ?: report?.cancelled)?.toString(), AttendanceStatus.CANCELLED),

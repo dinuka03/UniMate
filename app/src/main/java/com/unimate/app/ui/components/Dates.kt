@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -21,12 +22,12 @@ import com.unimate.app.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 private const val MILLIS_PER_DAY = 86_400_000L
 
+@Composable
 fun friendlyDate(date: LocalDate, style: FormatStyle = FormatStyle.FULL): String =
-    date.format(DateTimeFormatter.ofLocalizedDate(style).withLocale(Locale.getDefault()))
+    date.format(DateTimeFormatter.ofLocalizedDate(style).withLocale(LocalConfiguration.current.locales[0]))
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

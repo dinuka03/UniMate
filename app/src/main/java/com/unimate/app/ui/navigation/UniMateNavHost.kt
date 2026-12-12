@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -119,6 +120,7 @@ fun UniMateNavHost(
     onLockChanged: () -> Unit = {},
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
+    val resources by rememberUpdatedState(LocalContext.current.resources)
     val currentHome by rememberUpdatedState(home)
     val currentPreferences by rememberUpdatedState(preferences)
     val currentSaveFailed by rememberUpdatedState(saveFailed)
@@ -290,7 +292,7 @@ fun UniMateNavHost(
                     decisions?.get(it.row.occurrenceId)?.status in setOf(AttendanceStatus.CANCELLED, AttendanceStatus.HOLIDAY) }
                 val next = live.firstOrNull { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) >= now }
                 val dashboard = active?.let { sem ->
-                    DashboardSchedule(sem.name, live.filter { it.day == day }.map { it.display() }, next?.display(),
+                    DashboardSchedule(sem.name, live.filter { it.day == day }.map { it.display(resources) }, next?.display(resources),
                         counts?.attended, counts?.absent, counts?.pending, counts?.planningAttend, counts?.planningSkip, counts?.cancelled)
                 }
                 val nextTime = next?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
@@ -315,7 +317,7 @@ fun UniMateNavHost(
                 val rows by schedule.lectures.collectAsStateWithLifecycle()
                 val active by schedule.active.collectAsStateWithLifecycle()
                 TimetableScreen(openImport, { open(Destination.CALENDAR) }, { open(Destination.TIMETABLE_MANAGEMENT) },
-                    lecturesOn={ day -> rows.filter { it.day==day }.map { it.display() } },
+                    lecturesOn={ day -> rows.filter { it.day==day }.map { it.display(resources) } },
                     onLecture={ day,index -> rows.filter { it.day==day }.getOrNull(index)?.let { openDetails(it.row.occurrenceId) } },
                     semesterActive=active!=null,today=LocalDate.now(schedule.zone()), todayRequest=todayRequest)
             }
@@ -402,7 +404,7 @@ fun UniMateNavHost(
             screen(Destination.EDIT_TIMETABLE) { SemesterManagementScreen(schedule,openImport) { open(Destination.IMPORT_PREVIEW) } }
             screen(Destination.LECTURE_DETAILS) {
                 ScheduledDetails(schedule, lectureId, close = { nav.popBackStack() }) { id ->
-                    if (attendance != null) SecondaryButton("Attendance details", { openRecord(id) })
+                    if (attendance != null) SecondaryButton(stringResource(R.string.ui_attendance_details), { openRecord(id) })
                     val ui = currentReminders
                     if (ui != null) com.unimate.app.feature.reminder.ChangeIntentionButton(ui, id) {
                         reminderOccurrence = id

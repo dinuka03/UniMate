@@ -91,6 +91,30 @@ fun agendaCandidates(
     events: List<CalendarEvent>,
     taskZones: Map<Long, ZoneId> = emptyMap(),
     sent: (String) -> Boolean,
+): List<Candidate> = agendaCandidates(now, zone, settings, lectures, events, taskZones, AgendaText(), sent)
+
+internal class AgendaText(
+    val morning: String = "Morning timetable",
+    val daily: String = "Daily activity summary",
+    val weekly: String = "Weekly activity summary",
+    val lectureCount: (Int) -> String = { "$it scheduled lectures" },
+    val eventCount: (Int) -> String = { "$it academic events" },
+    val confirmed: (Int, Int) -> String = { attended, absent -> "Confirmed: $attended attended · $absent absent" },
+    val due: (String) -> String = { "Academic task due $it" },
+    val category: (EventCategory) -> String = { it.name.replace('_', ' ').lowercase() },
+    val date: (LocalDate) -> String = LocalDate::toString,
+    val time: (java.time.LocalTime) -> String = java.time.LocalTime::toString,
+)
+
+internal fun agendaCandidates(
+    now: Long,
+    zone: ZoneId,
+    settings: NoticeSettings,
+    lectures: List<LectureSlot>,
+    events: List<CalendarEvent>,
+    taskZones: Map<Long, ZoneId>,
+    text: AgendaText,
+    sent: (String) -> Boolean,
 ): List<Candidate> = buildList {
     if (!settings.enabled) return@buildList
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -108,20 +132,20 @@ fun agendaCandidates(
         val academic = visibleEvents.filter { it.details.category in academicCategories }
             .flatMap { it.occurrences(day, day.plusDays(2)).toList() }
         val roster = rows.take(20).joinToString("\n") { "${it.title} · ${it.details}" }
-        val summary = listOf(day.toString(), "${rows.size} scheduled lectures", roster,
+        val summary = listOf(text.date(day), text.lectureCount(rows.size), roster,
             holidays.joinToString("\n") { it.details.title },
-            academic.take(6).joinToString("\n") { "${it.date} · ${it.event.details.title}" })
+            academic.take(6).joinToString("\n") { "${text.date(it.date)} · ${it.event.details.title}" })
             .filter(String::isNotBlank).joinToString("\n")
         val morningAt = millis(day, settings.morningMinute, zone)
         if (settings.morning && settings.weekdays and (1 shl (day.dayOfWeek.value - 1)) != 0 &&
             (rows.isNotEmpty() || settings.emptyMorning || settings.holidayMorning && holidays.isNotEmpty())) {
-            addOnce("morning/$day", ReminderKind.Morning, "Morning timetable", summary, morningAt,
+            addOnce("morning/$day", ReminderKind.Morning, text.morning, summary, morningAt,
                 minOf(millis(day.plusDays(1), 0, zone), morningAt + 3 * 60 * MINUTE))
         }
         val dayEnd = millis(day.plusDays(1), 0, zone)
         if (settings.daily && (rows.isNotEmpty() || academic.any { it.date == day })) {
-            addOnce("daily/$day", ReminderKind.Daily, "Daily activity summary",
-                summary + "\nConfirmed: ${rows.count { it.attendance == "yes" }} attended · ${rows.count { it.attendance == "no" }} absent",
+            addOnce("daily/$day", ReminderKind.Daily, text.daily,
+                summary + "\n" + text.confirmed(rows.count { it.attendance == "yes" }, rows.count { it.attendance == "no" }),
                 millis(day, settings.dailyMinute, zone), dayEnd)
         }
         if (settings.weekly && day.dayOfWeek.value == 7) {
@@ -130,9 +154,9 @@ fun agendaCandidates(
             val count = week.size
             val entries = visibleEvents.filter { it.details.category in academicCategories }
                 .sumOf { it.occurrences(from, day).count() }
-            addOnce("weekly/$day", ReminderKind.Weekly, "Weekly activity summary",
-                "$from – $day\n$count scheduled lectures · $entries academic events" +
-                    "\nConfirmed: ${week.count { it.attendance == "yes" }} attended · ${week.count { it.attendance == "no" }} absent",
+            addOnce("weekly/$day", ReminderKind.Weekly, text.weekly,
+                "${text.date(from)} – ${text.date(day)}\n${text.lectureCount(count)} · ${text.eventCount(entries)}\n" +
+                    text.confirmed(week.count { it.attendance == "yes" }, week.count { it.attendance == "no" }),
                 millis(day, settings.weeklyMinute, zone), dayEnd)
         }
     }
@@ -148,7 +172,7 @@ fun agendaCandidates(
                 val trigger = due - minutes * MINUTE
                 if (trigger < event.createdAt || trigger > now + 2 * DAY) continue
                 addOnce("event/${event.id}/${event.due.toLocalDate()}/$trigger", ReminderKind.Event,
-                    d.title, "Academic task due ${event.due.toLocalDate()} ${event.due.toLocalTime()}",
+                    d.title, text.due("${text.date(event.due.toLocalDate())} ${text.time(event.due.toLocalTime())}"),
                     trigger, if (minutes == 0) due + 60 * MINUTE else due, eventZone)
             }
             continue
@@ -161,7 +185,7 @@ fun agendaCandidates(
             val trigger = begins - offset
             if (trigger > now + 2 * DAY) continue
             addOnce("event/${event.id}/${entry.date}/$trigger", ReminderKind.Event, d.title,
-                "${d.category.name.replace('_', ' ').lowercase()} · ${entry.date}${d.startTime?.let { " $it" }.orEmpty()}",
+                "${text.category(d.category)} · ${text.date(entry.date)}${d.startTime?.let { " ${text.time(it)}" }.orEmpty()}",
                 trigger, maxOf(trigger + 2 * 60 * MINUTE, if (offset == 0L) begins + 60 * MINUTE else begins))
         }
     }

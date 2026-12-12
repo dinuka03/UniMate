@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -33,6 +34,7 @@ import com.unimate.app.domain.calendar.EventOccurrence
 import com.unimate.app.domain.calendar.EventStatus
 import com.unimate.app.domain.calendar.LectureImpact
 import com.unimate.app.domain.calendar.RepeatFrequency
+import com.unimate.app.feature.productivity.label
 import com.unimate.app.ui.components.Panel
 import com.unimate.app.ui.components.SecondaryButton
 import com.unimate.app.ui.components.SectionHeader
@@ -42,7 +44,6 @@ import com.unimate.app.ui.components.friendlyDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 internal enum class EventColor(val light: Color, val dark: Color) {
     GREEN(Color(0xFF087240), Color(0xFF86DBA7)),
@@ -100,18 +101,20 @@ internal val LectureImpact.label: Int get() = when (this) {
     LectureImpact.EXCEPTION -> R.string.cal_impact_exception
 }
 
+@Composable
 internal fun localizedTime(value: LocalTime): String =
-    value.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(Locale.getDefault()))
+    value.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0]))
 
 @Composable
 internal fun occurrenceTimeLabel(occurrence: EventOccurrence): String {
     val details = occurrence.event.details
-    if (occurrence.event.task != null) return details.endTime?.let { "Due ${localizedTime(it)}" } ?: "Due date"
+    if (occurrence.event.task != null) return details.endTime?.let { stringResource(R.string.planner_due, localizedTime(it)) }
+        ?: stringResource(R.string.planner_due_date)
     if (details.allDay) return stringResource(R.string.cal_all_day)
     return stringResource(
         R.string.cal_event_time,
-        details.startTime?.let(::localizedTime).orEmpty(),
-        details.endTime?.let(::localizedTime).orEmpty(),
+        details.startTime?.let { localizedTime(it) }.orEmpty(),
+        details.endTime?.let { localizedTime(it) }.orEmpty(),
     )
 }
 
@@ -149,7 +152,7 @@ internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate
                 SupportingText(occurrenceTimeLabel(occurrence))
                 if (item.description.isNotBlank()) SupportingText(item.description)
                 occurrence.event.task?.let { task ->
-                    SupportingText(if (task.status == com.unimate.app.domain.calendar.TaskStatus.InProgress) "In progress" else task.status.name)
+                    SupportingText(stringResource(task.status.label))
                 }
                 if (rescheduled && attendance != com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
                     com.unimate.app.ui.components.AttendanceBadge(com.unimate.app.domain.AttendanceStatus.RESCHEDULED)

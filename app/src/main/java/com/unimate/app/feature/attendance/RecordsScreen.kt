@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,30 +24,39 @@ import com.unimate.app.domain.reminder.Answers
 import com.unimate.app.domain.reminder.Question
 import com.unimate.app.domain.reminder.Reason
 import com.unimate.app.domain.reminder.Reply
+import com.unimate.app.domain.timetable.Delivery
+import com.unimate.app.domain.timetable.Kind
 import com.unimate.app.feature.calendar.CalendarChoice
 import com.unimate.app.feature.reminder.displayReminderTime
+import com.unimate.app.feature.reminder.label
+import com.unimate.app.feature.reminder.labelRes
+import com.unimate.app.feature.timetable.label
 import com.unimate.app.ui.components.*
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
+import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 private enum class RecordView { Subject, Daily, Weekly, Monthly, Semester }
 private val actions = listOf(Correction.Attended, Correction.Absent, Correction.Cancel, Correction.Reopen, Correction.Intention, Correction.Notes)
 
+@Composable
 internal fun Totals.displayPercentage(): String = percentage?.let {
-    NumberFormat.getPercentInstance().apply { maximumFractionDigits = 1 }.format(it / 100)
-} ?: "Unavailable"
+    NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).apply { maximumFractionDigits = 1 }.format(it / 100)
+} ?: stringResource(R.string.signature_unavailable)
 
 private val AttendanceRecord.subject get() = listOf(slot.code, slot.title).filter(String::isNotBlank).joinToString(" · ")
-private val AttendanceRecord.term get() = semester?.name ?: "Unknown semester"
+@Composable
+private fun AttendanceRecord.term() = semester?.name ?: stringResource(R.string.ui_unknown_semester)
 
+@Composable
 private fun AttendanceRecord.lecture() = LectureDisplay(
-    subject, "${slot.start}–${slot.end}", slot.room.ifBlank { "Room unspecified" },
-    slot.kind.takeUnless { it == "Unknown" },
+    subject, "${slot.start}–${slot.end}", slot.room.ifBlank { stringResource(R.string.ui_room_unspecified) },
+    Kind.entries.firstOrNull { it.name == slot.kind && it != Kind.Unknown }?.let { stringResource(it.label) },
     when (slot.mode) { "Online" -> SessionMode.ONLINE; "Physical" -> SessionMode.PHYSICAL; else -> null },
 )
 
@@ -67,7 +77,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
     var mode by rememberSaveable { mutableStateOf(report?.filter?.mode) }
     if (state !is AttendanceState.Ready) {
         ScreenContent {
-            if (state == AttendanceState.Loading) LoadingState() else ErrorState("Could not read attendance records.")
+            if (state == AttendanceState.Loading) LoadingState() else ErrorState(stringResource(R.string.ui_could_not_read_attendance_records))
         }
         return
     }
@@ -78,7 +88,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
         records.filter {
             val decision = it.decision(now)
             filter.matches(it.slot.semesterId, it.slot.moduleId, it.day, decision, it.slot.kind, it.slot.mode,
-                "${it.subject} ${it.term} ${it.slot.room}") &&
+                "${it.subject} ${it.semester?.name.orEmpty()} ${it.slot.room}") &&
                 (reason?.matches(decision.status,decision.answers.actualReason,decision.answers.cancellationReason) ?: true)
         }
     }
@@ -98,33 +108,40 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             StatisticsGrid(listOf(
-                Stat(R.drawable.ic_reports, "Confirmed attendance", total.displayPercentage()),
+                Stat(R.drawable.ic_reports, stringResource(R.string.qa_confirmed_attendance), total.displayPercentage()),
                 Stat(R.drawable.ic_clock, stringResource(R.string.stat_pending), total.pending.toString(), AttendanceStatus.PENDING),
             ))
         }
         item {
             Panel {
-                DetailRow("Attended / absent", "${total.attended} / ${total.absent}")
-                DetailRow("Held confirmed", total.held.toString())
-                reason?.let { SupportingText("${if(it.cancellation) "Cancellation" else "Actual absence"} reason · ${it.code?.label ?: "Unspecified"}") }
-                DetailRow("Cancelled or closed", total.cancelled.toString())
+                DetailRow(stringResource(R.string.ui_attended_absent), "${total.attended} / ${total.absent}")
+                DetailRow(stringResource(R.string.ui_held_confirmed), total.held.toString())
+                reason?.let {
+                    SupportingText(stringResource(
+                        if (it.cancellation) R.string.record_cancellation_reason else R.string.record_absence_reason,
+                        stringResource(it.code?.labelRes ?: R.string.ui_unspecified),
+                    ))
+                }
+                DetailRow(stringResource(R.string.ui_cancelled_or_closed), total.cancelled.toString())
                 OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.qa_search_attendance)) }, singleLine = true)
                 SecondaryButton(stringResource(R.string.records_filters), { filters = !filters }, icon = R.drawable.ic_filter)
                 if (filters) {
                     val terms = records.distinctBy { it.slot.semesterId }
                     val modules = records.filter { semester == null || it.slot.semesterId == semester }.distinctBy { it.slot.moduleId }
-                    CalendarChoice("Semester", listOf(null) + terms.map { it.slot.semesterId }, semester, { semester = it; module = null }) { id ->
-                        terms.firstOrNull { it.slot.semesterId == id }?.term ?: "All semesters"
+                    CalendarChoice(stringResource(R.string.release_ui_semester), listOf(null) + terms.map { it.slot.semesterId }, semester, { semester = it; module = null }) { id ->
+                        terms.firstOrNull { it.slot.semesterId == id }?.term() ?: stringResource(R.string.signature_all_semesters)
                     }
-                    CalendarChoice("Module", listOf(null) + modules.map { it.slot.moduleId }, module, { module = it }) { id ->
-                        modules.firstOrNull { it.slot.moduleId == id }?.subject ?: "All modules"
+                    CalendarChoice(stringResource(R.string.signature_export_module), listOf(null) + modules.map { it.slot.moduleId }, module, { module = it }) { id ->
+                        modules.firstOrNull { it.slot.moduleId == id }?.subject ?: stringResource(R.string.ui_all_modules)
                     }
                     SectionHeader(stringResource(R.string.records_status))
                     SelectionPills(listOf(null) + AttendanceStatus.entries, status, { status = it }) {
                         stringResource(it?.label ?: R.string.records_any_status)
                     }
-                    CalendarChoice("Session type", listOf(null, "Lecture", "Lab", "Tutorial", "Unknown"), kind, { kind = it }) { it ?: "All types" }
-                    CalendarChoice("Delivery", listOf(null, "Online", "Physical", "Unknown"), mode, { mode = it }) { it ?: "All modes" }
+                    CalendarChoice(stringResource(R.string.ui_session_type), listOf(null) + Kind.entries,
+                        Kind.entries.firstOrNull { it.name == kind }, { kind = it?.name }) { stringResource(it?.label ?: R.string.ui_all_types) }
+                    CalendarChoice(stringResource(R.string.ui_delivery_mode), listOf(null) + Delivery.entries,
+                        Delivery.entries.firstOrNull { it.name == mode }, { mode = it?.name }) { stringResource(it?.label ?: R.string.ui_all_modes) }
                     DateField(stringResource(R.string.date_select_start), filter.from, { start=it.toEpochDay() })
                     DateField(stringResource(R.string.date_select_end), filter.through, { end=it.toEpochDay() })
                     if (start != null && end != null && requireNotNull(start) > requireNotNull(end)) {
@@ -141,7 +158,7 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
                 when (it) {
                     RecordView.Subject -> stringResource(R.string.records_by_subject)
                     RecordView.Daily -> stringResource(R.string.records_daily)
-                    RecordView.Weekly -> "Weekly"
+                    RecordView.Weekly -> stringResource(R.string.cal_repeat_weekly)
                     RecordView.Monthly -> stringResource(R.string.records_monthly)
                     RecordView.Semester -> stringResource(R.string.records_semester)
                 }
@@ -155,19 +172,19 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
             item {
                 Panel {
                     val title = when (view) {
-                        RecordView.Subject -> "${first.subject} · ${first.term}"
+                        RecordView.Subject -> "${first.subject} · ${first.term()}"
                         RecordView.Daily -> friendlyDate(first.day)
-                        RecordView.Weekly -> "Week of ${friendlyDate(group as LocalDate)}"
+                        RecordView.Weekly -> stringResource(R.string.records_week_of, friendlyDate(group as LocalDate, FormatStyle.MEDIUM))
                         RecordView.Monthly -> group.toString()
-                        RecordView.Semester -> first.term
+                        RecordView.Semester -> first.term()
                     }
                     SectionHeader(title)
                     if (view == RecordView.Subject) {
                         val counts = totals(entries.map { it.decision(now) })
-                        DetailRow("Confirmed attendance", counts.displayPercentage())
-                        DetailRow("Held confirmed", counts.held.toString())
-                        DetailRow("Attended / absent", "${counts.attended} / ${counts.absent}")
-                        DetailRow("Pending / cancelled or closed", "${counts.pending} / ${counts.cancelled}")
+                        DetailRow(stringResource(R.string.qa_confirmed_attendance), counts.displayPercentage())
+                        DetailRow(stringResource(R.string.ui_held_confirmed), counts.held.toString())
+                        DetailRow(stringResource(R.string.ui_attended_absent), "${counts.attended} / ${counts.absent}")
+                        DetailRow(stringResource(R.string.ui_pending_cancelled_or_closed), "${counts.pending} / ${counts.cancelled}")
                     }
                 }
             }
@@ -183,7 +200,9 @@ private fun RecordRow(record: AttendanceRecord, now: Long, open: () -> Unit) {
     Panel {
         SectionHeader(record.subject)
         SupportingText("${friendlyDate(record.day)} · ${record.slot.start}–${record.slot.end}")
-        SupportingText("${record.term} · ${record.slot.kind} · ${record.slot.mode}")
+        val kind = Kind.entries.firstOrNull { it.name == record.slot.kind } ?: Kind.Unknown
+        val mode = Delivery.entries.firstOrNull { it.name == record.slot.mode } ?: Delivery.Unknown
+        SupportingText("${record.term()} · ${stringResource(kind.label)} · ${stringResource(mode.label)}")
         DecisionBadges(record, now)
         SecondaryButton(stringResource(R.string.records_detail), open)
     }
@@ -207,7 +226,7 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?,
         ScreenContent {
             when (state) {
                 AttendanceState.Loading -> LoadingState()
-                AttendanceState.Error -> ErrorState("Could not read attendance records.")
+                AttendanceState.Error -> ErrorState(stringResource(R.string.ui_could_not_read_attendance_records))
                 else -> EmptyState(stringResource(R.string.records_empty), stringResource(R.string.records_detail_empty), R.drawable.ic_file)
             }
         }
@@ -249,26 +268,27 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?,
         }
     }
     confirm?.let { reply ->
-        ConfirmationDialog("Save attendance change?", "Confirm the response for ${record.subject} on ${record.day}.",
-            "Confirm", { confirm=null }, { confirm=null; save(reply, correction) })
+        ConfirmationDialog(stringResource(R.string.ui_save_attendance_change),
+            stringResource(R.string.record_confirm_change, record.subject, friendlyDate(record.day, FormatStyle.MEDIUM)),
+            stringResource(R.string.ui_confirm), { confirm=null }, { confirm=null; save(reply, correction) })
     }
     ScreenContent {
         LectureCard(record.lecture())
         Panel {
-            DetailRow(stringResource(R.string.semester_name), record.term)
+            DetailRow(stringResource(R.string.semester_name), record.term())
             DetailRow(stringResource(R.string.record_date), friendlyDate(record.day))
-            if (record.slot.originalDay != record.slot.day) DetailRow("Original date", record.slot.originalDay)
+            if (record.slot.originalDay != record.slot.day) DetailRow(stringResource(R.string.ui_original_date), record.slot.originalDay)
             DecisionBadges(record, now)
             AnswerFields(decision.answers)
             record.response?.let {
-                DetailRow("Last response", displayReminderTime(it.updated))
-                DetailRow("Source", history.firstOrNull()?.source ?: DecisionSource.Legacy.name)
+                DetailRow(stringResource(R.string.ui_last_response), displayReminderTime(it.updated))
+                DetailRow(stringResource(R.string.ui_source), stringResource(sourceLabel(history.firstOrNull()?.source)))
             }
-            history.lastOrNull()?.let { DetailRow("First response", displayReminderTime(it.recordedAt)) }
+            history.lastOrNull()?.let { DetailRow(stringResource(R.string.ui_first_response), displayReminderTime(it.recordedAt)) }
         }
         if (signatures != null) SignatureRecordPanel(signatures, record, now)
         if (question != null && correction == null) Panel {
-            SectionHeader(question.prompt)
+            SectionHeader(stringResource(question.label))
             if (question in setOf(Question.Availability, Question.PastAvailability, Question.Intention, Question.Actual)) {
                 PrimaryButton(stringResource(R.string.qa_yes), { if (question == Question.Actual) confirm = Reply.Yes else save(Reply.Yes) }, enabled = !busy)
                 SecondaryButton(stringResource(R.string.qa_no), { save(Reply.No) }, enabled = !busy)
@@ -292,7 +312,7 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?,
                 }
             }
             if (permitted.isEmpty()) SupportingText(stringResource(R.string.qa_complete_the_current_question_to_add))
-            SelectionPills<Correction?>(permitted, correction, { correction = it }) { it?.let(::correctionLabel).orEmpty() }
+            SelectionPills<Correction?>(permitted, correction, { correction = it }) { it?.let { stringResource(it.label) }.orEmpty() }
             correction?.let { operation ->
                 val reasonRequired = operation in setOf(Correction.Absent, Correction.Cancel)
                 if (reasonRequired) Reasons(operation == Correction.Cancel, rawReason, {rawReason=it}, note, {note=it})
@@ -300,12 +320,12 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?,
                 PrimaryButton(stringResource(R.string.qa_review_change), {confirm=Reply.Reason}, enabled=!busy && (!reasonRequired || rawReason!=null))
                 SecondaryButton(stringResource(R.string.qa_close_editor), {correction=null})
             }
-            if (error) ErrorState("The record changed or the response is no longer available. Review the latest state.")
+            if (error) ErrorState(stringResource(R.string.record_response_changed))
         }
         if (history.isNotEmpty()) SectionHeader(stringResource(R.string.qa_response_and_correction_history))
         history.forEach { revision ->
             Panel {
-                SectionHeader(revision.source)
+                SectionHeader(stringResource(sourceLabel(revision.source)))
                 SupportingText(displayReminderTime(revision.recordedAt))
                 SupportingText("${revision.slot.day} · ${revision.slot.start}–${revision.slot.end}")
                 AnswerFields(revision.answers)
@@ -314,13 +334,20 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?,
     }
 }
 
-private fun correctionLabel(value: Correction) = when (value) {
-    Correction.Attended -> "Correct to attended"
-    Correction.Absent -> "Correct to absent"
-    Correction.Cancel -> "Confirm cancellation"
-    Correction.Reopen -> "Reopen confirmation"
-    Correction.Intention -> "Change intention"
-    Correction.Notes -> "Edit note"
+private val Correction.label: Int get() = when (this) {
+    Correction.Attended -> R.string.ui_correct_to_attended
+    Correction.Absent -> R.string.ui_correct_to_absent
+    Correction.Cancel -> R.string.ui_confirm_cancellation
+    Correction.Reopen -> R.string.ui_reopen_confirmation
+    Correction.Intention -> R.string.ui_change_intention
+    Correction.Notes -> R.string.ui_edit_note
+}
+
+internal fun sourceLabel(source: String?): Int = when (DecisionSource.entries.firstOrNull { it.name == source }) {
+    DecisionSource.InApp -> R.string.record_source_app
+    DecisionSource.Notification -> R.string.record_source_notification
+    DecisionSource.Correction -> R.string.record_source_correction
+    DecisionSource.Legacy, null -> R.string.record_source_legacy
 }
 
 private fun visibleNote(answer: Answers) = when {
@@ -332,15 +359,27 @@ private fun visibleNote(answer: Answers) = when {
 @Composable
 private fun AnswerFields(answers: Answers) {
     val decision = AttendanceDecision(answers, Disposition.Scheduled, true)
-    DetailRow("Availability", decision.availability.name)
-    DetailRow("Intention", decision.intention.name)
-    DetailRow("Actual response", decision.actual.name)
+    DetailRow(stringResource(R.string.ui_availability), stringResource(when (decision.availability) {
+        Availability.Unknown -> R.string.ui_unknown
+        Availability.Held -> R.string.record_held
+        Availability.Cancelled -> R.string.cal_cancelled
+    }))
+    DetailRow(stringResource(R.string.ui_intention), stringResource(when (decision.intention) {
+        Intention.Undecided -> R.string.record_undecided
+        Intention.Attend -> R.string.record_intend_attend
+        Intention.Skip -> R.string.record_intend_skip
+    }))
+    DetailRow(stringResource(R.string.ui_actual_response), stringResource(when (decision.actual) {
+        Actual.Pending -> R.string.stat_pending
+        Actual.Attended -> R.string.stat_attended
+        Actual.Absent -> R.string.stat_absent
+    }))
     listOf(
-        Triple("Cancellation", answers.cancellationReason, answers.cancellationNote),
-        Triple("Intended absence", answers.intentionReason, answers.intentionNote),
-        Triple("Actual attendance", answers.actualReason, answers.actualNote),
+        Triple(stringResource(R.string.lecture_cancellation), answers.cancellationReason, answers.cancellationNote),
+        Triple(stringResource(R.string.ui_intended_absence), answers.intentionReason, answers.intentionNote),
+        Triple(stringResource(R.string.lecture_actual), answers.actualReason, answers.actualNote),
     ).forEach { (label, reason, note) ->
-        val text = listOf(Reason.entries.firstOrNull { it.name == reason }?.label.orEmpty(), note)
+        val text = listOf(Reason.entries.firstOrNull { it.name == reason }?.let { stringResource(it.labelRes) }.orEmpty(), note)
             .filter(String::isNotBlank).joinToString(" · ")
         if (text.isNotBlank()) DetailRow(label, text)
     }
@@ -349,7 +388,9 @@ private fun AnswerFields(answers: Answers) {
 @Composable
 private fun Reasons(cancellation: Boolean, selected: Reason?, select: (Reason?) -> Unit,
     note: String, change: (String) -> Unit) {
-    SelectionPills<Reason?>(Reason.entries.filter { it.cancellation == cancellation }, selected, select) { it?.label.orEmpty() }
+    SelectionPills<Reason?>(Reason.entries.filter { it.cancellation == cancellation }, selected, select) {
+        it?.let { stringResource(it.labelRes) }.orEmpty()
+    }
     NoteField(note, change)
 }
 

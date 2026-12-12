@@ -25,6 +25,7 @@ import com.unimate.app.R
 import com.unimate.app.UniMateApplication
 import com.unimate.app.data.local.userPreferences
 import com.unimate.app.feature.transfer.ExportChoice
+import com.unimate.app.ui.components.LabeledCheckbox
 import com.unimate.app.ui.components.ScreenContent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -107,7 +108,7 @@ fun PrivacyScreen(app: UniMateApplication, onLockChanged: () -> Unit) {
         Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.titleLarge)
         Text(stringResource(R.string.lock_guidance))
         ExportChoice(stringResource(R.string.lock_timeout), timeout, listOf(0, 1, 5, 15),
-            { if (it == 0) "Immediately" else "$it min" }) { timeout = it }
+            { if (it == 0) stringResource(R.string.lock_immediately) else stringResource(R.string.reminder_minutes, it) }) { timeout = it }
         PinField(pin, { pin = it }, stringResource(R.string.lock_pin))
         PinField(confirm, { confirm = it }, stringResource(R.string.lock_repeat_pin))
         Button(enabled = !busy && pin.length >= 6 && pin == confirm, onClick = {
@@ -131,21 +132,15 @@ fun PrivacyScreen(app: UniMateApplication, onLockChanged: () -> Unit) {
             onLockChanged()
         }) { Text(stringResource(R.string.lock_disable)) }
         if (failed) Text(stringResource(R.string.lock_setup_error))
-        Row {
-            Checkbox(prefs?.get(hideNotificationDetails) == true, { value ->
-                scope.launch {
-                    app.userPreferences.edit { it[hideNotificationDetails] = value }
-                    app.androidReminders.clearAfterRestore()
-                    app.reminderEngine.refresh()
-                }
-            })
-            Text(stringResource(R.string.hide_notification_details), Modifier.padding(top = 12.dp))
+        LabeledCheckbox(stringResource(R.string.hide_notification_details), prefs?.get(hideNotificationDetails) == true) { value ->
+            scope.launch {
+                app.userPreferences.edit { it[hideNotificationDetails] = value }
+                app.androidReminders.clearAfterRestore()
+                app.reminderEngine.refresh()
+            }
         }
-        Row {
-            Checkbox(prefs?.get(hideWidgetDetails) == true, { value ->
-                scope.launch { app.userPreferences.edit { it[hideWidgetDetails] = value } }
-            })
-            Text(stringResource(R.string.hide_widget_details), Modifier.padding(top = 12.dp))
+        LabeledCheckbox(stringResource(R.string.hide_widget_details), prefs?.get(hideWidgetDetails) == true) { value ->
+            scope.launch { app.userPreferences.edit { it[hideWidgetDetails] = value } }
         }
     }
 }

@@ -158,7 +158,9 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
             val known = subjects.filter { it.forecast.current != null }
             val matches = if ("lowest" in input) known.sortedBy { it.forecast.current }.take(1)
                 else known.filter { it.forecast.current!! < it.target / 100.0 }
-            return AssistantAnswer(matches.joinToString("\n") { "${it.label} · ${percent(it.forecast.current)} (target ${percent(it.target / 100.0)})" }
+            return AssistantAnswer(matches.joinToString("\n") {
+                "${it.label} · ${percent(it.forecast.current)} (${text("target", "ඉලක්කය")} ${percent(it.target / 100.0)})"
+            }
                 .ifBlank { if (known.isEmpty()) text("Confirmed module attendance is unavailable.", "විෂය අනුව තහවුරු කළ පැමිණීම ලබා ගත නොහැක.") else text("No confirmed module attendance is below its target.", "තහවුරු කළ කිසිදු විෂයක පැමිණීම ඉලක්කයට පහළින් නැත.") },
                 attendanceLink)
         }
@@ -178,7 +180,12 @@ fun answerQuestion(question: String, data: StudentSnapshot, now: Long, sinhala: 
             it.day in period && ("online" !in input || it.mode == Delivery.Online)
         }
         return AssistantAnswer(matching.take(8).joinToString("\n") {
-            "${it.day} · ${it.start}–${it.end} · ${it.rule.code} ${it.rule.title} · ${it.mode.name}" +
+            val mode = when (it.mode) {
+                Delivery.Online -> text(it.mode.name, "මාර්ගගත")
+                Delivery.Physical -> text(it.mode.name, "භෞතික")
+                Delivery.Unknown -> text(it.mode.name, "නොදන්නා")
+            }
+            "${it.day} · ${it.start}–${it.end} · ${it.rule.code} ${it.rule.title} · $mode" +
                 it.rule.room.takeIf(String::isNotBlank)?.let { room -> " · $room" }.orEmpty()
         }.ifBlank { text("No matching applicable lectures in the saved timetable.", "සුරැකි කාලසටහනේ ගැළපෙන දේශන නැත.") }, timetableLink)
     }

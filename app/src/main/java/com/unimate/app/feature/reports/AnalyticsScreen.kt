@@ -11,13 +11,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.unimate.app.domain.AttendanceStatus
 import com.unimate.app.domain.analytics.*
 import com.unimate.app.domain.calendar.occurrences
 import com.unimate.app.domain.reminder.Reason
+import com.unimate.app.domain.timetable.Delivery
+import com.unimate.app.domain.timetable.Kind
 import com.unimate.app.feature.calendar.CalendarChoice
+import com.unimate.app.feature.reminder.labelRes
+import com.unimate.app.feature.timetable.label
 import com.unimate.app.ui.components.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,19 +31,23 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
+import java.time.format.FormatStyle
 
+@Composable
 internal fun percent(value: Double?): String = value?.let {
-    NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }.format(it / 100)
-} ?: "Unavailable"
+    NumberFormat.getPercentInstance(LocalConfiguration.current.locales[0]).apply { maximumFractionDigits = 2 }.format(it / 100)
+} ?: stringResource(R.string.signature_unavailable)
 
+@Composable
 internal fun targetLabel(target: Int) = percent(target / 100.0)
 
+@Composable
 internal fun Risk.label() = when (this) {
-    Risk.Unavailable -> "Attendance unavailable"
-    Risk.OnTrack -> "Meets target"
-    Risk.NearTarget -> "Near target"
-    Risk.BelowTarget -> "Below target"
-    Risk.Unreachable -> "Target unreachable on current schedule"
+    Risk.Unavailable -> stringResource(R.string.ui_attendance_unavailable)
+    Risk.OnTrack -> stringResource(R.string.ui_meets_target)
+    Risk.NearTarget -> stringResource(R.string.widget_near_target)
+    Risk.BelowTarget -> stringResource(R.string.widget_below_target)
+    Risk.Unreachable -> stringResource(R.string.ui_target_unreachable_on_current_schedule)
 }
 
 data class ReportReason(val cancellation: Boolean, val code: Reason?) {
@@ -51,11 +60,17 @@ data class ReportReason(val cancellation: Boolean, val code: Reason?) {
 }
 
 data class ReportLink(val filter: ReportFilter, val reason: ReportReason? = null)
-private enum class ReportTab { Overview, Trends, Reasons, Signatures }
+private enum class ReportTab(val label: Int) {
+    Overview(R.string.reports_overview), Trends(R.string.ui_trends), Reasons(R.string.ui_reasons),
+    Signatures(R.string.signature_analytics_tab)
+}
 private enum class Period { Semester, Daily, Weekly, Monthly, Custom }
-private enum class Sorting { Module, Percentage, Absences, Risk }
+private enum class Sorting(val label: Int) {
+    Module(R.string.signature_export_module), Percentage(R.string.ui_percentage),
+    Absences(R.string.ui_absences), Risk(R.string.ui_risk)
+}
 private data class ReportData(val summary: ReportSummary, val subjects: List<SubjectReport>, val points: List<TrendPoint>,
-    val riskSubjects: List<SubjectReport>, val recent: String?, val unassigned: Int)
+    val riskSubjects: List<SubjectReport>, val attendanceImproved: Boolean, val unassigned: Int)
 
 @Composable
 fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (ReportLink) -> Unit,
@@ -104,44 +119,55 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
     LazyColumn(Modifier.fillMaxSize().testTag("reports:content"), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(16.dp)) {
         item {
             SelectionPills(ReportTab.entries.filter { signatureModel != null || it != ReportTab.Signatures }, tab, {tab=it}) {
-                if (it == ReportTab.Signatures) stringResource(R.string.signature_analytics_tab) else it.name
+                stringResource(it.label)
             }
             Panel {
-                val allSemesters = if (showSignatures) stringResource(R.string.signature_all_semesters) else "All semesters"
-                val archived = if (showSignatures) stringResource(R.string.signature_archived) else "Archived"
-                val periodName = if (showSignatures) stringResource(period.signatureLabel) else period.name
+                val allSemesters = stringResource(R.string.signature_all_semesters)
+                val archived = stringResource(R.string.signature_archived)
+                val periodName = if (period == Period.Semester && !showSignatures) stringResource(R.string.release_ui_semester)
+                    else stringResource(period.signatureLabel)
                 SectionHeader(semester?.let { it.name + if (it.archived) " · $archived" else "" } ?: allSemesters)
+                val filtersSummary = if (showSignatures) emptyList() else listOfNotNull(
+                    Kind.entries.firstOrNull { it.name == kind }?.let { stringResource(it.label) },
+                    Delivery.entries.firstOrNull { it.name == mode }?.let { stringResource(it.label) },
+                    status?.let { stringResource(it.label) },
+                )
                 SupportingText(listOfNotNull(periodName, subject?.let { available.firstOrNull { row -> row.subject == it }?.subjectLabel },
-                    dates.first?.toString(), dates.second?.takeUnless { it == dates.first }?.toString(), kind.takeUnless { showSignatures },
-                    mode.takeUnless { showSignatures }, status?.name?.lowercase().takeUnless { showSignatures }).joinToString(" · "))
+                    dates.first?.let { friendlyDate(it, FormatStyle.MEDIUM) },
+                    dates.second?.takeUnless { it == dates.first }?.let { friendlyDate(it, FormatStyle.MEDIUM) })
+                    .plus(filtersSummary).joinToString(" · "))
                 val filterLabel = if (showSignatures) stringResource(if (controls) R.string.signature_hide_filters else R.string.signature_filters)
-                    else if (controls) "Hide report filters" else "Report filters"
+                    else if (controls) stringResource(R.string.ui_hide_report_filters) else stringResource(R.string.ui_report_filters)
                 SecondaryButton(filterLabel, {controls=!controls})
                 if (controls) {
-                    CalendarChoice(if (showSignatures) stringResource(R.string.semester_name) else "Semester", listOf(null, 0L) + state.semesters.map { it.id },
+                    CalendarChoice(if (showSignatures) stringResource(R.string.semester_name) else stringResource(R.string.release_ui_semester), listOf(null, 0L) + state.semesters.map { it.id },
                         if (allTerms) 0L else semesterPick, { allTerms=it==0L; semesterPick=it?.takeUnless { id -> id == 0L }; modulePick=null }) { id ->
                         when (id) {
-                            null -> if (showSignatures) stringResource(R.string.settings_active_semester) else "Active semester"
+                            null -> stringResource(R.string.settings_active_semester)
                             0L -> allSemesters
                             else -> state.semesters.find { it.id == id }?.let { it.name + if(it.archived) " · $archived" else "" }.orEmpty()
                         }
                     }
-                    CalendarChoice(if (showSignatures) stringResource(R.string.release_ui_subject) else "Subject", listOf(null) + available.map { it.subject.module }, modulePick, {modulePick=it}) { id ->
+                    CalendarChoice(stringResource(R.string.release_ui_subject), listOf(null) + available.map { it.subject.module }, modulePick, {modulePick=it}) { id ->
                         available.firstOrNull { it.subject.module == id }?.subjectLabel
-                            ?: if (showSignatures) stringResource(R.string.signature_all_modules) else "All subjects"
+                            ?: if (showSignatures) stringResource(R.string.signature_all_modules) else stringResource(R.string.ui_all_subjects)
                     }
-                    SelectionPills(Period.entries, period, {period=it}) { if (showSignatures) stringResource(it.signatureLabel) else it.name }
+                    SelectionPills(Period.entries, period, {period=it}) {
+                        stringResource(if (it == Period.Semester && !showSignatures) R.string.release_ui_semester else it.signatureLabel)
+                    }
                     if (period in setOf(Period.Daily,Period.Weekly,Period.Monthly)) DateField(
-                        if (showSignatures) stringResource(R.string.signature_report_date) else "Report date", day, {focusDay=it.toEpochDay()})
+                        stringResource(R.string.signature_report_date), day, {focusDay=it.toEpochDay()})
                     if (period==Period.Custom) {
-                        DateField(if (showSignatures) stringResource(R.string.signature_from) else "From", dates.first, {customFrom=it.toEpochDay()})
-                        DateField(if (showSignatures) stringResource(R.string.signature_through) else "Through", dates.second, {customThrough=it.toEpochDay()})
+                        DateField(stringResource(R.string.signature_from), dates.first, {customFrom=it.toEpochDay()})
+                        DateField(stringResource(R.string.signature_through), dates.second, {customThrough=it.toEpochDay()})
                     }
                     if (!showSignatures) {
-                        CalendarChoice("Session type",listOf(null,"Lecture","Lab","Tutorial","Unknown"),kind,{kind=it}) {it ?: "All types"}
-                        CalendarChoice("Delivery mode",listOf(null,"Online","Physical","Unknown"),mode,{mode=it}) {it ?: "All modes"}
-                        CalendarChoice("Attendance status", listOf(null)+AttendanceStatus.entries, status, {status=it}) {
-                            it?.name?.lowercase()?.replaceFirstChar(Char::uppercase) ?: "All statuses"
+                        CalendarChoice(stringResource(R.string.ui_session_type), listOf(null) + Kind.entries,
+                            Kind.entries.firstOrNull { it.name == kind }, {kind=it?.name}) { stringResource(it?.label ?: R.string.ui_all_types) }
+                        CalendarChoice(stringResource(R.string.ui_delivery_mode), listOf(null) + Delivery.entries,
+                            Delivery.entries.firstOrNull { it.name == mode }, {mode=it?.name}) { stringResource(it?.label ?: R.string.ui_all_modes) }
+                        CalendarChoice(stringResource(R.string.ui_attendance_status), listOf(null)+AttendanceStatus.entries, status, {status=it}) {
+                            stringResource(it?.label ?: R.string.records_any_status)
                         }
                     }
                     SecondaryButton(stringResource(R.string.qa_reset_filters), {
@@ -150,7 +176,7 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                     })
                 }
                 if (!filter.valid) ErrorState(if (showSignatures) stringResource(R.string.release_ui_enter_a_valid_date_range)
-                    else "Choose an end date on or after the start date.")
+                    else stringResource(R.string.ui_choose_an_end_date_on_or_after_the_start_date))
                 if (!showSignatures) {
                     SecondaryButton(stringResource(R.string.qa_open_matching_records), {onRecords(ReportLink(filter))}, enabled=filter.valid)
                     SecondaryButton(stringResource(R.string.qa_smart_attendance_calculator), {onCalculator(term,subject)})
@@ -163,51 +189,53 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
             return@LazyColumn
         }
         val data = output
-        if (state.failed) item { ErrorState("Could not read attendance reports.") }
+        if (state.failed) item { ErrorState(stringResource(R.string.ui_could_not_read_attendance_reports)) }
         else if (state.loading || data == null) item { LoadingState() }
         else if (filter.valid) when (tab) {
             ReportTab.Overview -> {
                 item {
                     Panel {
                         SectionHeader(stringResource(R.string.qa_confirmed_attendance))
-                        DetailRow("Attendance", percent(data.summary.counts.percentage))
-                        DetailRow("Selected target", targetLabel(state.settings.target(term,subject)))
-                        DetailRow("Attended / absent", "${data.summary.counts.attended} / ${data.summary.counts.absent}")
-                        DetailRow("Pending confirmations", data.summary.counts.pending.toString())
-                        DetailRow("Cancelled lectures", data.summary.cancelled.toString())
-                        DetailRow("Closed lectures / no-lecture days", "${data.summary.closed} / ${data.summary.closureDays}")
-                        DetailRow("Rescheduled sessions",data.summary.rescheduled.toString())
-                        DetailRow("Remaining scheduled sessions",data.summary.remaining.toString())
-                        if (data.unassigned > 0) DetailRow("Records with unavailable module details",data.unassigned.toString())
-                        data.recent?.let { SupportingText(it) }
+                        DetailRow(stringResource(R.string.lecture_attendance), percent(data.summary.counts.percentage))
+                        DetailRow(stringResource(R.string.ui_selected_target), targetLabel(state.settings.target(term,subject)))
+                        DetailRow(stringResource(R.string.ui_attended_absent), "${data.summary.counts.attended} / ${data.summary.counts.absent}")
+                        DetailRow(stringResource(R.string.ui_pending_confirmations), data.summary.counts.pending.toString())
+                        DetailRow(stringResource(R.string.ui_cancelled_lectures), data.summary.cancelled.toString())
+                        DetailRow(stringResource(R.string.ui_closed_lectures_no_lecture_days), "${data.summary.closed} / ${data.summary.closureDays}")
+                        DetailRow(stringResource(R.string.ui_rescheduled_sessions),data.summary.rescheduled.toString())
+                        DetailRow(stringResource(R.string.ui_remaining_scheduled_sessions),data.summary.remaining.toString())
+                        if (data.unassigned > 0) DetailRow(stringResource(R.string.ui_records_with_unavailable_module_details),data.unassigned.toString())
+                        val pending = data.summary.counts.pending
+                        if (pending > 0) SupportingText(stringResource(R.string.report_pending_past, pending))
+                        else if (data.attendanceImproved) SupportingText(stringResource(R.string.report_weekly_improvement))
                     }
                 }
                 item {
                     val pairs = listOf(AttendanceStatus.ATTENDED to data.summary.counts.attended, AttendanceStatus.ABSENT to data.summary.counts.absent)
-                    CompositionChart("Attendance composition", pairs.map { (status,count) ->
-                        ChartSlice(status.name.lowercase().replaceFirstChar(Char::uppercase),count,attendanceColor(status))
+                    CompositionChart(stringResource(R.string.ui_attendance_composition), pairs.map { (status,count) ->
+                        ChartSlice(stringResource(status.label), count, attendanceColor(status))
                     }) { onRecords(ReportLink(filter.copy(status=pairs[it].first))) }
                 }
                 item {
                     val pairs = listOf(AttendanceStatus.PENDING to data.summary.counts.pending,
                         AttendanceStatus.CANCELLED to data.summary.cancelled, AttendanceStatus.HOLIDAY to data.summary.closed)
-                    CompositionChart("Pending and excluded sessions", pairs.map { (status,count) ->
-                        ChartSlice(status.name.lowercase().replaceFirstChar(Char::uppercase), count, attendanceColor(status))
+                    CompositionChart(stringResource(R.string.ui_pending_and_excluded_sessions), pairs.map { (status,count) ->
+                        ChartSlice(stringResource(status.label), count, attendanceColor(status))
                     }) { onRecords(ReportLink(filter.copy(status=pairs[it].first))) }
                 }
                 item {
                     Panel {
                         SectionHeader(stringResource(R.string.qa_upcoming_attendance_risk))
-                        SupportingText("Forecasts use the selected semester and subject, with future timetable sessions and no historical date, status, type, or delivery filter.")
+                        SupportingText(stringResource(R.string.report_forecast_scope))
                         if (data.riskSubjects.none { it.risk == Risk.BelowTarget || it.risk == Risk.Unreachable || it.risk == Risk.NearTarget })
-                            SupportingText("No confirmed subject currently needs attention in this scope.")
+                            SupportingText(stringResource(R.string.report_no_subject_risk))
                         else data.riskSubjects.filter { it.risk in setOf(Risk.BelowTarget,Risk.Unreachable,Risk.NearTarget) }
                             .take(8).forEach { DetailRow(it.label, "${it.risk.label()} · ${forecastAction(it.forecast)}") }
                     }
                 }
                 item {
                     SectionHeader(stringResource(R.string.qa_subject_comparison))
-                    SelectionPills(Sorting.entries, order, {order=it}) { it.name }
+                    SelectionPills(Sorting.entries, order, {order=it}) { stringResource(it.label) }
                 }
                 val sorted = when (order) {
                     Sorting.Module -> data.subjects
@@ -218,18 +246,18 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                         data.subjects.sortedByDescending { forecastRisk[it.key]?.ordinal ?: 0 }
                     }
                 }
-                if (sorted.isEmpty()) item { SupportingText("No module-level records match these filters.") }
+                if (sorted.isEmpty()) item { SupportingText(stringResource(R.string.ui_no_module_level_records_match_these_filters)) }
                 items(sorted, key={ it.key.preferenceKey }) { item ->
                     Panel {
                         SectionHeader(item.label)
-                        SupportingText(state.semesters.find { it.id == item.key.semester }?.name ?: "Semester unavailable")
+                        SupportingText(state.semesters.find { it.id == item.key.semester }?.name ?: stringResource(R.string.ui_semester_unavailable))
                         val rate = item.summary.counts.percentage
                         val meets = (rate ?: 0.0) >= item.target / 100.0
                         ComparisonBar(rate,item.target,attendanceColor(if(meets) AttendanceStatus.ATTENDED else AttendanceStatus.ABSENT))
-                        DetailRow("Confirmed / target", "${percent(rate)} / ${targetLabel(item.target)}")
-                        DetailRow("Attended / absent", "${item.summary.counts.attended} / ${item.summary.counts.absent}")
-                        DetailRow("Pending / cancelled or closed", "${item.summary.counts.pending} / ${item.summary.counts.cancelled}")
-                        DetailRow("Remaining in this selection",item.summary.remaining.toString())
+                        DetailRow(stringResource(R.string.ui_confirmed_target), "${percent(rate)} / ${targetLabel(item.target)}")
+                        DetailRow(stringResource(R.string.ui_attended_absent), "${item.summary.counts.attended} / ${item.summary.counts.absent}")
+                        DetailRow(stringResource(R.string.ui_pending_cancelled_or_closed), "${item.summary.counts.pending} / ${item.summary.counts.cancelled}")
+                        DetailRow(stringResource(R.string.ui_remaining_in_this_selection),item.summary.remaining.toString())
                         if (subject != item.key) SecondaryButton(stringResource(R.string.qa_view_subject_report), { modulePick=item.key.module; semesterPick=item.key.semester; allTerms=false })
                         SecondaryButton(stringResource(R.string.qa_subject_records), {onRecords(ReportLink(filter.copy(semester=item.key.semester, subject=item.key)))})
                     }
@@ -238,16 +266,16 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
             ReportTab.Trends -> {
                 item {
                     Panel {
-                        SelectionPills(listOf(false,true), state.settings.preferMonthlyTrend, setMonthly) {if(it) "Monthly" else "Weekly"}
-                        SelectionPills(listOf(false,true), cumulative, {cumulative=it}) {if(it) "Cumulative" else "Per period"}
+                        SelectionPills(listOf(false,true), state.settings.preferMonthlyTrend, setMonthly) {if(it) stringResource(R.string.cal_repeat_monthly) else stringResource(R.string.cal_repeat_weekly)}
+                        SelectionPills(listOf(false,true), cumulative, {cumulative=it}) {if(it) stringResource(R.string.ui_cumulative) else stringResource(R.string.ui_per_period)}
                         TrendGraph(data.points,cumulative)
-                        SupportingText("Weeks start Monday. Gaps are periods without confirmed attendance. The chart displays the latest 52 periods.")
+                        SupportingText(stringResource(R.string.report_trend_note))
                     }
                 }
                 items(data.points.asReversed(),key={it.start.toString()}) { point ->
                     Panel {
                         val last = if(state.settings.preferMonthlyTrend) YearMonth.from(point.start).atEndOfMonth() else point.start.plusDays(6)
-                        DetailRow(point.start.toString(), percent(if(cumulative) point.cumulative else point.period))
+                        DetailRow(friendlyDate(point.start, FormatStyle.MEDIUM), percent(if(cumulative) point.cumulative else point.period))
                         val scopedFrom = maxOf(filter.from ?: point.start, if (cumulative) data.points.first().start else point.start)
                         val scopedThrough = minOf(filter.through ?: last, last)
                         SecondaryButton(stringResource(R.string.qa_period_records), {onRecords(ReportLink(filter.copy(from=scopedFrom,through=scopedThrough)))})
@@ -255,8 +283,8 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                 }
             }
             ReportTab.Reasons -> {
-                item { ReasonChart("Actual absence reasons",data.summary.absenceReasons, false, filter,onRecords) }
-                item { ReasonChart("Lecture cancellation and closure reasons",data.summary.cancellationReasons, true, filter,onRecords) }
+                item { ReasonChart(stringResource(R.string.ui_actual_absence_reasons),data.summary.absenceReasons, false, filter,onRecords) }
+                item { ReasonChart(stringResource(R.string.ui_lecture_cancellation_and_closure_reasons),data.summary.cancellationReasons, true, filter,onRecords) }
             }
             ReportTab.Signatures -> Unit
         }
@@ -278,18 +306,19 @@ private fun ReasonChart(title: String, data: List<ReasonCount>, cancellation: Bo
     val colors = listOf(AttendanceStatus.ABSENT, AttendanceStatus.RESCHEDULED, AttendanceStatus.HOLIDAY,
         AttendanceStatus.PENDING, AttendanceStatus.ATTENDED, AttendanceStatus.CANCELLED).map { attendanceColor(it) }
     CompositionChart(title, data.mapIndexed { index, item ->
-        ChartSlice(item.reason?.label ?: "Unspecified", item.count, colors[index % colors.size])
+        ChartSlice(stringResource(item.reason?.labelRes ?: R.string.ui_unspecified), item.count, colors[index % colors.size])
     }) { index ->
         open(ReportLink(filter, ReportReason(cancellation,data[index].reason)))
     }
 }
 
+@Composable
 internal fun forecastAction(value: Forecast): String = when {
-    value.best == null -> "No confirmed or remaining sessions"
-    !value.achievable -> "Best possible ${percent(value.best)}"
-    value.remaining == 0 -> "No remaining sessions"
-    value.required == 0L -> "No future attendance required for this target"
-    else -> "Attend at least ${value.required} of ${value.remaining} remaining"
+    value.best == null -> stringResource(R.string.ui_no_confirmed_or_remaining_sessions)
+    !value.achievable -> stringResource(R.string.report_best_possible, percent(value.best))
+    value.remaining == 0 -> stringResource(R.string.ui_no_remaining_sessions)
+    value.required == 0L -> stringResource(R.string.ui_no_future_attendance_required_for_this_target)
+    else -> stringResource(R.string.report_attend_minimum, value.required, value.remaining)
 }
 
 private fun calculateReport(state: AnalyticsState, filter: ReportFilter): ReportData {
@@ -313,12 +342,8 @@ private fun calculateReport(state: AnalyticsState, filter: ReportFilter): Report
     val week = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val current = summarize(base.filter { it.day in week..today },state.now).counts.percentage
     val previous = summarize(base.filter { it.day in week.minusWeeks(1)..week.minusDays(1) },state.now).counts.percentage
-    val insight = when {
-        summary.counts.pending > 0 -> "${summary.counts.pending} past sessions still need confirmation."
-        current != null && previous != null && current > previous -> "Confirmed attendance is higher so far this week than last week."
-        else -> null
-    }
+    val attendanceImproved = current != null && previous != null && current > previous
     return ReportData(summary.copy(closureDays=closureDays),subjectReports(rows,state.now,state.settings),
-        trend(rows,first,last,state.settings.preferMonthlyTrend),subjectReports(base,state.now,state.settings),insight,
+        trend(rows,first,last,state.settings.preferMonthlyTrend),subjectReports(base,state.now,state.settings),attendanceImproved,
         rows.count { it.subject.module <= 0 })
 }

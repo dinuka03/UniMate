@@ -2,14 +2,16 @@
 
 Phase 09 and 09.1 cover verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
 
-- [x] Phase 08 and Phase 09 integrated into `develop`. Phase 09.1 is on `feature/signature-tracking`.
+- [x] Phase 08, Phase 09 and approved Phase 09.1 commit `b7b6092` integrated into `develop`. Task 09.2-A is on `feature/final-acceptance`.
 - [x] The original timetable is local, untracked and ignored. Its blob is absent from the Phase 09.1 branch ancestry.
 - [ ] Verify remediation of the historical GitHub exposure, including relevant commit and cached access, forks, clones and local history. The live productivity branch now points to the audited clean tip. [Earlier privacy audit and remediation plan](PRIVACY-AUDIT.md)
 - [x] Run all six Gradle tasks on the Phase 09.1 completion build and record exact APK sizes. [Phase 09.1-E QA verification](QA-VERIFICATION.md#phase-091-e-final-regression)
 - [x] Scan the debug, unsigned release and instrumentation APKs for private or sensitive files.
 - [x] Record cold and warm startup on the API 35 debug build while Gradle is idle.
 - [ ] Investigate variable debug startup and benchmark the optimized release on a representative device.
-- [ ] Complete Sinhala localization and inspect compact, landscape, large-font and TalkBack layouts.
+- [x] Inspect compact portrait and landscape navigation in Sinhala at 100% and 130% font scale and verify the app language controls. [Localization inventory](SINHALA-LOCALIZATION-INVENTORY.md)
+- [x] Run Task 09.2-A targeted checks on the existing API 35 emulator. The JVM selection passed 18 tests and the Android selection passed 19 tests.
+- [ ] Complete broader form-factor, TalkBack speech and whole-app contrast acceptance.
 - [x] Verify permission denial, immediate post after grant, exact and fallback alarm registration, and scheduled exact delivery during API 35 Doze.
 - [x] Verify AVD time-zone reconciliation, exact alarm access revocation, alarm re-registration after reboot, and recovery after force-stop and relaunch.
 - [ ] Verify timed inexact delivery and repeat timing on representative devices. Confirm ignored questions preserve attendance through the system notification flow.
@@ -51,10 +53,10 @@ PASS applies to the evidence described in each row. Open device coverage is reco
 | Biometric authentication | PARTIAL | API 35 verified device-credential unlock and cancellation. Biometric enrollment and fingerprint authentication remain open. |
 | PDF export | PASS | Android generated and rendered native fixtures, including signature reports. Phase 09 opened the Android share chooser from the Sinhala export screen. |
 | CSV export | PASS | Native fixtures preserved Unicode, signature filters, counts and optional notes. JVM coverage includes formula protection. Phase 09 saved a disposable CSV to Downloads and opened its share chooser. |
-| Sinhala localization | PARTIAL | API 35 displayed Sinhala navigation, signature confirmation, reports and calculator on a 320 dp viewport at 130% font scale. Home dates, cancellation reason choices and other workflows still contain English fallback. |
-| English localization | NOT VERIFIED | Representative English flows passed. Full English and system-language switching coverage remains open. |
+| Sinhala localization | PARTIAL | Task 09.2-A localized remaining inventoried screen labels, dates, reason choices and reminder text. API 35 covered the compact portrait and landscape navigation. Parser diagnostics, platform UI and broader device coverage remain open. |
+| English and system language | PASS | On API 35, System followed the device's English-to-Sinhala change, then explicit English and Sinhala overrides applied while the device language stayed Sinhala. Targeted tests also covered formatted dates. |
 | Dark mode | PASS | API 35 Compose navigation test kept Settings usable after changing appearance. |
-| Accessibility | PARTIAL | API 35 verified the portrait and landscape 130% layouts and sampled visible TalkBack focus. Default-scale Sinhala label wrapping, spoken announcements, contrast and broader form-factor coverage remain open. |
+| Accessibility | PARTIAL | Task 09.2-A verified six labeled navigation controls in compact portrait and landscape at 100% and 130%, grouped checkbox and switch labels, measured sampled contrast, and observed TalkBack navigation and focus on the Sinhala Reports heading. Broader form factors, spoken announcements and full contrast coverage remain open. |
 | Database migrations | PASS | API 35 migrated populated historical Room schemas 1–6 to schema 7. Existing records survived without inferred signatures. |
 | Offline operation | NOT VERIFIED | Debug startup was observed with mobile data and Wi-Fi disabled. Full offline workflows remain open. |
 | APK size | PASS | The Phase 09.1 optimized unsigned release is 2,471,800 bytes against a 15,000,000-byte target. |

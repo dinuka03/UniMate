@@ -95,9 +95,9 @@ fun HomeScreen(
         )
 
         if (schedule?.planningAttend != null) Panel {
-            com.unimate.app.ui.components.DetailRow("Planning to attend", schedule.planningAttend.toString())
-            com.unimate.app.ui.components.DetailRow("Planning to miss", schedule.planningSkip.toString())
-            com.unimate.app.ui.components.DetailRow("Cancelled or closed", schedule.cancelled.toString())
+            com.unimate.app.ui.components.DetailRow(stringResource(R.string.ui_planning_to_attend), schedule.planningAttend.toString())
+            com.unimate.app.ui.components.DetailRow(stringResource(R.string.ui_planning_to_miss), schedule.planningSkip.toString())
+            com.unimate.app.ui.components.DetailRow(stringResource(R.string.ui_cancelled_or_closed), schedule.cancelled.toString())
         }
         reminders()
         SectionHeader(stringResource(R.string.home_next_lecture))

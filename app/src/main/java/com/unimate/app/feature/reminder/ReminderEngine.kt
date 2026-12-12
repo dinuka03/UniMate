@@ -1,5 +1,6 @@
 package com.unimate.app.feature.reminder
 
+import android.content.Context
 import androidx.room.withTransaction
 import com.unimate.app.data.local.LectureResponse
 import com.unimate.app.data.local.ReminderDelivery
@@ -19,6 +20,8 @@ import com.unimate.app.data.repository.ScheduleRepository
 import com.unimate.app.data.repository.SignatureRepository
 import com.unimate.app.domain.calendar.CalendarEvent
 import com.unimate.app.domain.reminder.*
+import com.unimate.app.feature.timetable.label
+import com.unimate.app.R
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -60,6 +63,7 @@ class ReminderEngine internal constructor(
     private val clock: Clock = Clock.systemUTC(),
     settings: Flow<NoticeSettings> = preferences.settings,
     analytics: Flow<AnalyticsSettings?> = flowOf(null),
+    private val localizedContext: () -> Context? = { null },
 ) {
     private val dao = database.reminderDao()
     private val attendance = AttendanceRepository(database, schedule)
@@ -296,7 +300,8 @@ class ReminderEngine internal constructor(
                     ?.takeIf { it in setOf("yes", "no") }
                 if (slot.id in cancelledIds && !slot.cancelled) null
                 else slot.copy(attendance = actual, cancelled = slot.cancelled && actual == null)
-            }, events, snapshot.semesters.associate { it.id to zone(it) }) { key -> deliveries[key]?.attempts?.let { it > 0 } == true }
+            }, events, snapshot.semesters.associate { it.id to zone(it) },
+            localizedContext()?.agendaText() ?: AgendaText()) { key -> deliveries[key]?.attempts?.let { it > 0 } == true }
         val alerts = snapshot.analytics?.takeIf { it.warnings && snapshot.settings.enabled }?.let {
             riskCandidates(snapshot, slots, responses, deliveries.values, it, now, zone)
         }.orEmpty()
@@ -307,6 +312,7 @@ class ReminderEngine internal constructor(
         previous: Collection<ReminderDelivery>, settings: AnalyticsSettings, now: Long, zone: ZoneId,
     ): List<Candidate> {
         val byId = slots.associateBy { it.id }
+        val context = localizedContext()
         val rows = snapshot.agenda.lectures.mapNotNull { occurrence ->
             val slot = byId[occurrence.row.occurrenceId] ?: return@mapNotNull null
             val details = occurrence.attendanceSlot(zone)
@@ -323,21 +329,27 @@ class ReminderEngine internal constructor(
             val prior = last?.key?.removePrefix(prefix)?.substringBefore('/')?.let { name -> Risk.entries.find { it.name == name } }
             val due = warningAt(report.risk, prior, last?.lastAttempt, now) ?: return@mapNotNull null
             val recovery = prior in setOf(Risk.BelowTarget, Risk.Unreachable) && report.risk in setOf(Risk.OnTrack, Risk.NearTarget)
-            val title = if (recovery || report.risk == Risk.OnTrack) "Attendance recovered"
+            val title = if (recovery || report.risk == Risk.OnTrack) context?.getString(R.string.reminder_attendance_recovered) ?: "Attendance recovered"
                 else when (report.risk) {
-                    Risk.NearTarget -> "Attendance near target"
-                    Risk.Unreachable -> "Attendance target unreachable"
-                    else -> "Attendance below target"
+                    Risk.NearTarget -> context?.getString(R.string.reminder_attendance_near) ?: "Attendance near target"
+                    Risk.Unreachable -> context?.getString(R.string.reminder_attendance_unreachable) ?: "Attendance target unreachable"
+                    else -> context?.getString(R.string.reminder_attendance_below) ?: "Attendance below target"
                 }
-            val number = java.text.NumberFormat.getPercentInstance().apply { maximumFractionDigits = 2 }
+            val locale = context?.resources?.configuration?.locales?.get(0) ?: java.util.Locale.getDefault()
+            val number = java.text.NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 2 }
             val current = number.format(requireNotNull(report.forecast.current) / 100)
             val target = number.format(report.target / 10_000.0)
             val action = if (report.forecast.achievable) {
-                if (report.forecast.remaining == 0) "No remaining sessions."
-                else "Attend at least ${report.forecast.required} of ${report.forecast.remaining} remaining sessions."
-            } else "Attend the remaining sessions and review any unresolved past confirmations."
+                if (report.forecast.remaining == 0) context?.getString(R.string.ui_no_remaining_sessions) ?: "No remaining sessions."
+                else context?.getString(R.string.report_attend_minimum, report.forecast.required, report.forecast.remaining)
+                    ?: "Attend at least ${report.forecast.required} of ${report.forecast.remaining} remaining sessions."
+            } else context?.getString(R.string.reminder_attendance_action)
+                ?: "Attend the remaining sessions and review any unresolved past confirmations."
+            val pending = report.summary.counts.pending
+            val counts = context?.getString(R.string.reminder_attendance_counts, current, target, pending)
+                ?: "$current confirmed · $target goal · $pending pending"
             Candidate(prefix + "${report.risk.name}/${last?.lastAttempt ?: "first"}", ReminderKind.Risk, title,
-                "${report.label}\n$current confirmed · $target goal · ${report.summary.counts.pending} pending\n$action",
+                "${report.label}\n$counts\n$action",
                 deferQuiet(due, zone, snapshot.settings), reportSubject = report.key)
         }
     }
@@ -349,17 +361,21 @@ class ReminderEngine internal constructor(
 
     private fun zone(semester: SemesterEntity?) = semester?.zone?.let(ZoneId::of) ?: ZoneId.systemDefault()
 
-    private fun slots(agenda: Agenda, zone: ZoneId) = agenda.lectures.map { occurrence ->
+    private fun slots(agenda: Agenda, zone: ZoneId): List<LectureSlot> {
+        val context = localizedContext()
+        return agenda.lectures.map { occurrence ->
         val rule = occurrence.rule
         val timing = occurrence.attendanceSlot(zone).timing
         val start = timing.substringBefore('/').toLong()
         val end = timing.substringAfter('/').toLong()
         LectureSlot(occurrence.row.occurrenceId, occurrence.day, start, end,
             listOf(rule.code, rule.title).filter(String::isNotBlank).joinToString(" · "),
-            listOf("${occurrence.start}–${occurrence.end}", rule.kind.name.takeUnless { it == "Unknown" }.orEmpty(),
-                occurrence.mode.name.takeUnless { it == "Unknown" }.orEmpty(), rule.room)
-                .filter(String::isNotBlank).joinToString(" · "),
+            listOfNotNull("${occurrence.start}–${occurrence.end}",
+                rule.kind.takeUnless { it == com.unimate.app.domain.timetable.Kind.Unknown }?.let { context?.getString(it.label) ?: it.name },
+                occurrence.mode.takeUnless { it == com.unimate.app.domain.timetable.Delivery.Unknown }?.let { context?.getString(it.label) ?: it.name },
+                rule.room.takeIf { it.isNotBlank() }).joinToString(" · "),
             occurrence.cancelled)
+        }
     }
 
     private companion object {

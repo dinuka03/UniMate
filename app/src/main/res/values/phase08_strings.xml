@@ -19,7 +19,7 @@
     <string name="private_widget">Academic details hidden</string>
     <string name="open_unimate">Open UniMate</string>
     <string name="language_system">System language</string>
-    <string name="language_coverage">Sinhala is available for selected app labels. Some screens, reports and Assistant replies use English.</string>
+    <string name="language_coverage">System follows the device language. Saved names and notes keep their original text.</string>
     <string name="about_phase8">UniMate works offline. Academic data stays on this device unless you save or share a file. Attendance targets are personal goals. Android may delay notifications. Import a supported text PDF timetable or enter sessions manually. Keep a backup outside the app before uninstalling.</string>
     <string name="about_source">Source code and notices</string>
     <string name="assistant_offline">Offline</string>

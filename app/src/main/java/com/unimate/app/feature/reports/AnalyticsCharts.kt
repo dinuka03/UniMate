@@ -1,5 +1,7 @@
 package com.unimate.app.feature.reports
 
+import com.unimate.app.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,7 +39,7 @@ fun CompositionChart(title: String, slices: List<ChartSlice>, onSlice: (Int) -> 
     val arcs = slices.map { if (total == 0) 0f else 360f * it.count / total }
     Panel {
         SectionHeader(title)
-        if (total == 0) SupportingText("No sessions in this selection.")
+        if (total == 0) SupportingText(stringResource(R.string.ui_no_sessions_in_this_selection))
         else Canvas(Modifier.fillMaxWidth().height(148.dp)
             .semantics { contentDescription = slices.joinToString { "${it.label} ${it.count}" } }
             .pointerInput(arcs) {
@@ -77,16 +79,18 @@ fun CompositionChart(title: String, slices: List<ChartSlice>, onSlice: (Int) -> 
 @Composable
 fun ComparisonBar(value: Double?, target: Int, color: Color, description: String? = null) {
     if (value == null) {
-        SupportingText("Attendance unavailable · Target ${targetLabel(target)}")
+        SupportingText(stringResource(R.string.report_unavailable_target, targetLabel(target)))
         return
     }
     val track = MaterialTheme.colorScheme.surfaceVariant
     val marker = MaterialTheme.colorScheme.onSurface
-    val targetText = targetLabel(target)
-    Canvas(Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = description ?: "${percent(value)}, target $targetText" }) {
+    val markerOutline = MaterialTheme.colorScheme.surface
+    val label = description ?: stringResource(R.string.report_bar_description, percent(value), targetLabel(target))
+    Canvas(Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = label }) {
         drawRect(track)
         drawRect(color, size = Size((size.width * value / 100).toFloat(), size.height))
         val x = (size.width * target / 10_000f).coerceIn(0f, size.width - 1f)
+        drawLine(markerOutline, Offset(x,0f), Offset(x,size.height), 4.dp.toPx())
         drawLine(marker, Offset(x,0f), Offset(x,size.height), 2.dp.toPx())
     }
 }
@@ -98,12 +102,12 @@ fun TrendGraph(points: List<TrendPoint>, cumulative: Boolean) {
     val visible = points.takeLast(52)
     val rates = visible.map { if (cumulative) it.cumulative else it.period }
     if (rates.all { it == null }) {
-        SupportingText("No confirmed attendance in these periods.")
+        SupportingText(stringResource(R.string.ui_no_confirmed_attendance_in_these_periods))
         return
     }
-    Canvas(Modifier.fillMaxWidth().height(135.dp).semantics {
-        contentDescription = if (cumulative) "Cumulative attendance chart. Values follow below." else "Period attendance chart. Values follow below."
-    }) {
+    val description = stringResource(if (cumulative) R.string.ui_cumulative_attendance_chart_values_follow_below
+        else R.string.ui_period_attendance_chart_values_follow_below)
+    Canvas(Modifier.fillMaxWidth().height(135.dp).semantics { contentDescription = description }) {
         val bottom = size.height - 8.dp.toPx()
         val height = bottom - 8.dp.toPx()
         val step = size.width / visible.size

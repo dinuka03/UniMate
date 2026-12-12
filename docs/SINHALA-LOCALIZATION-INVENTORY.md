@@ -1,5 +1,21 @@
 # Sinhala localization inventory
 
+## Task 09.2-A
+
+The acceptance pass adds 349 paired English and Sinhala resources and reuses existing translated labels. Changes cover timetable and semester entry, attendance history and reasons, reminders and Android notification text, reports and targets, Planner, export controls, backup summaries, and privacy settings. Date labels and report percentages follow the effective app language. Imported module codes and titles, semester names, user notes and other saved content retain their original text.
+
+Primary navigation measures translated label widths before choosing its row count. On the API 35 emulator at 320 × 708 dp, all six Sinhala labels fit in two rows at 100% and 130% font scale. At 708 × 320 dp they fit in one row at both scales. Checkbox and reminder switch labels share their control's accessibility focus. In the comparison chart, the dark-theme marker fill alone had 1.36:1 contrast against the green bar. The marker now has an outline with 10.80:1 contrast against that bar. Sampled header and primary button text pairs measured 5.28:1 or higher.
+
+Using Android Settings, the emulator system language was switched from English to Sinhala while UniMate was set to System. UniMate followed the device locale. Selecting English then changed UniMate back to English while the device stayed in Sinhala. Selecting Sinhala restored the Sinhala screen. The Sinhala Timetable retained the original English module title, code and user note from a synthetic fixture. TalkBack activated Reports and displayed its focus indicator on the Sinhala heading.
+
+The debug build passed 18 targeted JVM tests and 19 targeted Android tests with zero failures or skips. The Android selection includes added regression checks for Sinhala navigation at default font scale and date formatting under explicit English, explicit Sinhala and inherited system locales. Evidence is under `app/build/outputs/phase092a-qa/`.
+
+Stable backup and CSV identifiers and the existing English PDF headings remain part of their output formats. Some parser diagnostics and Android-owned interface text can follow their own language. Native screen-reader speech, physical devices, other font scales and a whole-app contrast audit remain open.
+
+The sections below preserve the historical source walkthrough that informed this pass. The [release-readiness checklist](RELEASE-READINESS.md) records current acceptance.
+
+## Earlier inventory
+
 English and Sinhala resource keys match. Static scanning identified the source lines below as remaining potential interface literals and templates. This inventory includes some intentionally English PDF headings, assistant input aliases, technical values and runtime formatting, so each item needs review before translation. Dynamic string composition and Android system UI also require device review.
 
 The inventory is a checkpoint from before the resumed localization pass. The paired `qa_workflow_strings.xml` resources now cover 81 labels and messages across attendance, notifications, reports, calculator, timetable and productivity. Dynamic messages, descriptions and formatted values still need a workflow-by-workflow review. Academic names, course codes and student-entered content retain their saved text.

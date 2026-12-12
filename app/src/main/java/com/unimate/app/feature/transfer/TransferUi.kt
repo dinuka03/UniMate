@@ -11,6 +11,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.unimate.app.R
@@ -52,6 +54,7 @@ internal suspend fun shareDocument(context: Context, name: String, type: String,
     context.startActivity(Intent.createChooser(share, name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackupScreen(app: UniMateApplication) {
     val context = LocalContext.current
@@ -111,8 +114,10 @@ fun BackupScreen(app: UniMateApplication) {
         Panel {
             Text(stringResource(R.string.create_backup), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.signature_backup_content))
-            Text("Last successful backup · " + (prefs?.get(repo.lastSuccess)?.let { DateFormat.getDateTimeInstance().format(Date(it)) } ?: "None"))
-            Text("An unencrypted backup contains personal academic information. Forgotten backup passwords cannot be recovered.")
+            val dateTime = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, context.resources.configuration.locales[0])
+            val lastBackup = prefs?.get(repo.lastSuccess)?.let { dateTime.format(Date(it)) } ?: stringResource(R.string.ui_none)
+            Text(stringResource(R.string.backup_last_success, lastBackup))
+            Text(stringResource(R.string.backup_encryption_guidance))
             OutlinedTextField(password, { password = it.take(128) }, label = { Text(stringResource(R.string.backup_password)) },
                 singleLine = true, visualTransformation = PasswordVisualTransformation())
             Button(enabled = !busy, onClick = { operate { payload = createBytes(); create.launch(exportName) } }) { Text(stringResource(R.string.save_backup)) }
@@ -122,24 +127,29 @@ fun BackupScreen(app: UniMateApplication) {
         }
         Panel {
             Text(stringResource(R.string.automatic_backups), style = MaterialTheme.typography.titleLarge)
-            if (scheduleFailed) Text("Android could not schedule automatic backups. Turn the interval off and try again.")
-            Text("These unencrypted backups stay in app-private storage and can be lost on uninstall.")
-            Row {
-                listOf(0 to "Off", 1 to "Daily", 7 to "Weekly", 30 to "Monthly").forEach { (days, label) ->
+            if (scheduleFailed) Text(stringResource(R.string.backup_automatic_schedule_failed))
+            Text(stringResource(R.string.backup_automatic_storage))
+            FlowRow {
+                listOf(0 to R.string.backup_interval_off, 1 to R.string.cal_repeat_daily,
+                    7 to R.string.cal_repeat_weekly, 30 to R.string.cal_repeat_monthly).forEach { (days, label) ->
                     TextButton(enabled = !busy && automatic.days != days, onClick = { operate {
                         app.userPreferences.edit { it[automaticChoice] = automatic.copy(days = days).encode() }
-                    } }) { Text(label) }
+                    } }) { Text(stringResource(label)) }
                 }
             }
-            Text("Interval · ${if (automatic.days == 0) "Off" else "${automatic.days} days"}")
+            val interval = if (automatic.days == 0) stringResource(R.string.backup_interval_off)
+                else stringResource(R.string.backup_interval_days, automatic.days)
+            Text(stringResource(R.string.backup_interval_value, interval))
+            val decrease = stringResource(R.string.backup_decrease_retention)
+            val increase = stringResource(R.string.backup_increase_retention)
             Row {
                 TextButton(enabled = !busy && automatic.retain > 1, onClick = { operate {
                     app.userPreferences.edit { it[automaticChoice] = automatic.copy(retain = automatic.retain - 1).encode() }
-                } }) { Text("−") }
-                Text("Keep ${automatic.retain}", Modifier.padding(vertical = 12.dp))
+                } }) { Text("−", Modifier.clearAndSetSemantics { contentDescription = decrease }) }
+                Text(stringResource(R.string.backup_keep, automatic.retain), Modifier.padding(vertical = 12.dp))
                 TextButton(enabled = !busy && automatic.retain < 20, onClick = { operate {
                     app.userPreferences.edit { it[automaticChoice] = automatic.copy(retain = automatic.retain + 1).encode() }
-                } }) { Text("+") }
+                } }) { Text("+", Modifier.clearAndSetSemantics { contentDescription = increase }) }
             }
             OutlinedButton(enabled = !busy, onClick = { operate {
                 val latest = withContext(Dispatchers.IO) { automaticFiles(repo.directory).firstOrNull()?.readBytes() }
@@ -174,10 +184,12 @@ fun BackupScreen(app: UniMateApplication) {
                 } }) { Text(stringResource(R.string.validate_backup)) }
             }
             validated?.let { result ->
-                Text("Created ${DateFormat.getDateTimeInstance().format(Date(result.created))}")
+                val locale = context.resources.configuration.locales[0]
+                val created = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, locale).format(Date(result.created))
+                Text(stringResource(R.string.backup_created, created))
                 result.counts.forEach { (name, count) ->
                     Text(if (name == SignatureHistoryTable) stringResource(R.string.signature_backup_counts, current[name] ?: 0, count)
-                        else "${name.replace('_', ' ')} · ${current[name] ?: 0} current / $count backup")
+                        else stringResource(R.string.backup_compare_count, stringResource(backupTableLabel(name)), current[name] ?: 0, count))
                 }
                 Button(enabled = !busy, onClick = { confirmed = true }) { Text(stringResource(R.string.replace_current)) }
             }
@@ -186,7 +198,7 @@ fun BackupScreen(app: UniMateApplication) {
         if (message.isNotBlank()) Text(message)
     }
     if (confirmed) AlertDialog(onDismissRequest = { confirmed = false }, title = { Text(stringResource(R.string.release_ui_replace_current_data)) },
-        text = { Text("UniMate saves a recovery backup first. The selected backup replaces the current dataset.") },
+        text = { Text(stringResource(R.string.backup_replace_guidance)) },
         confirmButton = { TextButton(onClick = {
             confirmed = false
             val restore = validated ?: return@TextButton
@@ -197,4 +209,19 @@ fun BackupScreen(app: UniMateApplication) {
                 message = context.getString(R.string.release_ui_restore_complete_a_recovery_backup_is_stored_on_this_de)
             }
         }) { Text(stringResource(R.string.restore_action)) } }, dismissButton = { TextButton(onClick = { confirmed = false }) { Text(stringResource(R.string.transfer_cancel)) } })
+}
+
+private fun backupTableLabel(name: String): Int = when (name) {
+    "semesters" -> R.string.signature_all_semesters
+    "holiday_catalogs" -> R.string.backup_holiday_catalogues
+    "timetable_versions" -> R.string.backup_timetable_versions
+    "modules" -> R.string.ui_all_modules
+    "calendar_events" -> R.string.cal_tab_events
+    "session_rules" -> R.string.backup_session_rules
+    "lecture_occurrences" -> R.string.backup_lecture_occurrences
+    "schedule_overrides" -> R.string.backup_schedule_overrides
+    "lecture_responses" -> R.string.backup_lecture_responses
+    "attendance_history" -> R.string.export_attendance_history
+    "reminder_deliveries" -> R.string.backup_reminder_deliveries
+    else -> R.string.ui_unknown
 }

@@ -15,6 +15,7 @@ import com.unimate.app.UniMateApplication
 import com.unimate.app.domain.analytics.ReportFilter
 import com.unimate.app.domain.analytics.SubjectKey
 import com.unimate.app.feature.reports.AnalyticsState
+import com.unimate.app.ui.components.LabeledCheckbox
 import com.unimate.app.ui.components.ScreenContent
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -97,7 +98,7 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
     ScreenContent {
         ExportChoice(stringResource(R.string.release_ui_format), if (pdf) "PDF" else "CSV", listOf("PDF", "CSV")) { pdf = it == "PDF" }
         if (!pdf) ExportChoice(stringResource(R.string.release_ui_csv_content), kind, CsvReport.entries,
-            { entry -> entry.signatureLabel?.let { stringResource(it) } ?: entry.title }) { kind = it }
+            { entry -> stringResource(entry.label) }) { kind = it }
         ExportChoice(stringResource(R.string.release_ui_semester), semester, listOf(null) + state.semesters.map { it.id },
             { id -> state.semesters.find { it.id == id }?.name ?: stringResource(R.string.signature_all_semesters) }) {
             semester = it; subjectTerm = null; subjectModule = null
@@ -119,20 +120,18 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
             OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.release_ui_through_yyyy_mm_dd)) }, isError = end.isNotEmpty() && through == null)
         }
         if (attendanceOutput) {
-            Row { Checkbox(reasons, { reasons = it }); Text(stringResource(R.string.include_reasons), Modifier.padding(top = 12.dp)) }
+            LabeledCheckbox(stringResource(R.string.include_reasons), reasons) { reasons = it }
         }
         if (pdf || kind != CsvReport.SignatureSummary) {
-            Row { Checkbox(notes, { notes = it }); Text(stringResource(R.string.include_notes), Modifier.padding(top = 12.dp)) }
+            LabeledCheckbox(stringResource(R.string.include_notes), notes) { notes = it }
         }
         if (pdf) ReportSection.entries.forEach { part ->
-            Row {
-                Checkbox(part in sections, { checked -> sections = if (checked) sections + part else sections - part })
-                Text(if (part == ReportSection.Signatures) stringResource(R.string.signature_export_section) else part.title,
-                    Modifier.padding(top = 12.dp))
+            LabeledCheckbox(stringResource(part.label), part in sections) { checked ->
+                sections = if (checked) sections + part else sections - part
             }
         }
         if (attendanceOutput) {
-            Text("${state.rows.count(filter::matches)} matching attendance records")
+            Text(stringResource(R.string.export_matching_attendance, state.rows.count(filter::matches)))
         }
         if (!valid) Text(stringResource(R.string.release_ui_enter_a_valid_date_range))
         val ready = !busy && !state.loading && !state.failed && valid && (!pdf || sections.isNotEmpty())
@@ -143,6 +142,30 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message)
     }
+}
+
+private val ReportSection.label: Int get() = when (this) {
+    ReportSection.Summary -> R.string.export_attendance_summary
+    ReportSection.Subjects -> R.string.export_subject_summaries
+    ReportSection.Composition -> R.string.ui_attendance_composition
+    ReportSection.Bars -> R.string.qa_subject_comparison
+    ReportSection.Weekly -> R.string.export_weekly_trends
+    ReportSection.Monthly -> R.string.export_monthly_trends
+    ReportSection.History -> R.string.export_attendance_history
+    ReportSection.Absence -> R.string.export_absence_reasons
+    ReportSection.Cancellation -> R.string.export_cancellation_reasons
+    ReportSection.Forecasts -> R.string.export_targets_forecasts
+    ReportSection.Pending -> R.string.ui_pending_confirmations
+    ReportSection.Signatures -> R.string.signature_export_section
+}
+
+private val CsvReport.label: Int get() = when (this) {
+    CsvReport.History -> R.string.export_attendance_records
+    CsvReport.Subjects -> R.string.export_subject_summaries
+    CsvReport.Semester -> R.string.export_semester_summary
+    CsvReport.Planner -> R.string.export_planner_tasks
+    CsvReport.SignatureSummary -> R.string.signature_export_summary
+    CsvReport.SignatureRecords -> R.string.signature_export_records
 }
 
 @Composable

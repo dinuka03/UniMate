@@ -147,7 +147,9 @@ class MainActivity : ComponentActivity() {
             val recovery by app.recoveryReady.collectAsStateWithLifecycle()
             if (recovery != true) {
                 if (recovery == false) UniMateTheme(false) {
-                    androidx.compose.material3.Text("UniMate could not complete restore recovery. Your recovery backup is still stored on this device.")
+                    val localePrefs by app.userPreferences.data.collectAsStateWithLifecycle(null)
+                    val context = this@MainActivity.localized(localePrefs?.get(appLanguage))
+                    androidx.compose.material3.Text(context.getString(R.string.restore_recovery_failed))
                 }
                 return@setContent
             }

@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -32,8 +33,14 @@ internal fun PrimaryNavigation(
     BoxWithConstraints(
         modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
+        val density = LocalDensity.current
+        val labelStyle = MaterialTheme.typography.labelSmall
+        val measurer = rememberTextMeasurer()
+        val labels = primaryDestinations.map { stringResource(it.label) }
+        val labelWidth = with(density) { (maxWidth / primaryDestinations.size - 8.dp).toPx() }
         val largeText = LocalDensity.current.fontScale >= 1.30f
-        val rows = if (maxWidth < 288.dp || (largeText && maxWidth < 420.dp)) {
+        val labelsFit = labels.all { measurer.measure(it, style = labelStyle, maxLines = 1).size.width <= labelWidth }
+        val rows = if (!labelsFit || maxWidth < 288.dp || (largeText && maxWidth < 420.dp)) {
             primaryDestinations.chunked(3)
         } else {
             listOf(primaryDestinations)
@@ -53,7 +60,7 @@ internal fun PrimaryNavigation(
                             label = {
                                 Text(
                                     stringResource(tab.label),
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = labelStyle,
                                     textAlign = TextAlign.Center,
                                 )
                             },

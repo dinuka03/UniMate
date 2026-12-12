@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import com.unimate.app.feature.settings.appLanguage
+import com.unimate.app.feature.settings.localized
 import com.unimate.app.data.local.userPreferences
 import com.unimate.app.feature.security.hideNotificationDetails
 import com.unimate.app.feature.productivity.observeStudentWidgets
@@ -50,7 +51,7 @@ class UniMateApplication : Application() {
     val androidReminders by lazy { AndroidReminders(this) }
     val reminderEngine by lazy {
         ReminderEngine(database, scheduleRepository, calendarRepository, NoticePreferences(this), androidReminders,
-            analytics = analyticsPreferences.values)
+            analytics = analyticsPreferences.values, localizedContext = { localized(languageOverride) })
     }
 
     override fun onCreate() {

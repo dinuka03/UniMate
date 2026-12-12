@@ -1,7 +1,9 @@
 package com.unimate.app.feature.timetable
 
+import android.content.res.Resources
 import com.unimate.app.R
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -14,21 +16,24 @@ import com.unimate.app.ui.components.*
 import java.time.LocalDate
 import java.time.ZoneId
 
-internal fun LectureOccurrence.display() = LectureDisplay(
+internal fun LectureOccurrence.display(resources: Resources) = LectureDisplay(
     listOf(rule.code,rule.title).filter(String::isNotBlank).joinToString(" · "),
-    "$start–$end",rule.room.ifBlank { if(mode==Delivery.Online) "Online" else "Room unconfirmed" },
-    listOf(if(cancelled) "Cancelled" else "",rule.kind.name,rule.groupName,rule.notes,message)
+    "$start–$end", rule.room.ifBlank { resources.getString(if (mode == Delivery.Online) mode.label else R.string.ui_room_unconfirmed) },
+    listOf(if(cancelled) resources.getString(R.string.cal_cancelled) else "",
+        resources.getString(rule.kind.label),rule.groupName,rule.notes,message)
         .filter(String::isNotBlank).joinToString(" · "),
     when(mode) { Delivery.Online -> SessionMode.ONLINE; Delivery.Physical -> SessionMode.PHYSICAL; else -> null },
 )
 
 @Composable
 fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdit: ()->Unit) {
+    val context = LocalContext.current
     val semesters by model.semesters.collectAsStateWithLifecycle()
     var viewing by rememberSaveable { mutableStateOf<Long?>(null) }
     var archive by remember { mutableStateOf<SemesterEntity?>(null) }
-    archive?.let { sem -> ConfirmationDialog("Archive ${sem.name}?","The saved schedule and its versions remain available.","Archive",
-        {archive=null},{archive=null;model.run("Archiving…") {model.repository.archive(sem.id,true)}}) }
+    archive?.let { sem -> ConfirmationDialog(stringResource(R.string.timetable_archive_named, sem.name),
+        stringResource(R.string.semester_archive_guidance),stringResource(R.string.timetable_archive),
+        {archive=null},{archive=null;model.run(context.getString(R.string.timetable_archiving)) {model.repository.archive(sem.id,true)}}) }
     val sem=semesters.find { it.id==viewing }
     if(sem!=null) {
         androidx.activity.compose.BackHandler { viewing=null }
@@ -39,15 +44,16 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
         ScreenContent {
             SectionHeader(sem.name)
             SupportingText("${sem.start.orEmpty()} – ${sem.end.orEmpty()} · ${sem.zone.orEmpty()}")
-            DateField("View schedule on",date(selected),{selected=it.toString()})
+            DateField(stringResource(R.string.ui_view_schedule_on),date(selected),{selected=it.toString()})
             val day=lectures.filter { it.day.toString()==selected }
             if(day.isEmpty()) SupportingText(stringResource(R.string.qa_no_lectures_on_this_date))
-            day.forEach { LectureCard(it.display()) }
+            day.forEach { LectureCard(it.display(context.resources)) }
             SectionHeader(stringResource(R.string.qa_version_history))
             versions.forEach { v -> Panel {
-                SectionHeader(v.label.ifBlank { "Version ${v.id}" })
-                SupportingText("Effective ${v.effective} · ${v.source.ifBlank { "Manual entry" }}")
-                if(!sem.archived) SecondaryButton("Review this version for future scheduling",{model.edit(sem.id,v.id,openEdit)})
+                SectionHeader(v.label.ifBlank { stringResource(R.string.timetable_version_number, v.id) })
+                SupportingText(stringResource(R.string.timetable_version_effective, v.effective,
+                    v.source.ifBlank { stringResource(R.string.ui_manual_entry) }))
+                if(!sem.archived) SecondaryButton(stringResource(R.string.ui_review_this_version_for_future_scheduling),{model.edit(context.resources,sem.id,v.id,openEdit)})
             } }
             ScheduleStatus(model)
             SecondaryButton(stringResource(R.string.qa_back_to_semesters),{viewing=null})
@@ -57,14 +63,14 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
         if(semesters.isEmpty()) SupportingText(stringResource(R.string.qa_your_semesters_will_appear_here))
         semesters.forEach { s -> Panel {
             SectionHeader(s.name)
-            SupportingText(listOf(if(s.active) "Active" else if(s.archived) "Archived" else "Available",
+            SupportingText(listOf(if(s.active) stringResource(R.string.ui_active) else if(s.archived) stringResource(R.string.signature_archived) else stringResource(R.string.ui_available),
                 s.start,s.end).filterNotNull().joinToString(" · "))
             SecondaryButton(stringResource(R.string.qa_view_schedule_and_versions),{viewing=s.id})
             if(!s.archived) {
-                if(!s.active) SecondaryButton(stringResource(R.string.qa_select_active_semester),{model.run("Switching…"){model.repository.select(s.id)}})
-                SecondaryButton(stringResource(R.string.qa_edit_semester_or_import_revision),{model.edit(s.id,null,openEdit)})
+                if(!s.active) SecondaryButton(stringResource(R.string.qa_select_active_semester),{model.run(context.getString(R.string.timetable_switching)){model.repository.select(s.id)}})
+                SecondaryButton(stringResource(R.string.qa_edit_semester_or_import_revision),{model.edit(context.resources,s.id,null,openEdit)})
                 SecondaryButton(stringResource(R.string.release_ui_archive_semester),{archive=s})
-            } else SecondaryButton(stringResource(R.string.release_ui_restore_semester),{model.run("Restoring…"){model.repository.archive(s.id,false)}})
+            } else SecondaryButton(stringResource(R.string.release_ui_restore_semester),{model.run(context.getString(R.string.timetable_restoring)){model.repository.archive(s.id,false)}})
         } }
         ScheduleStatus(model)
     }
@@ -74,6 +80,7 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
 fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit,
     confirmationActions: @Composable (String) -> Unit = {},
 ) {
+    val context = LocalContext.current
     val lectures by model.lectures.collectAsStateWithLifecycle()
     val entry=lectures.find { it.row.occurrenceId==id }
     if(entry==null) { LectureDetailsScreen(); return }
@@ -86,30 +93,30 @@ fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit,
     var note by rememberSaveable(id) { mutableStateOf(entry.row.note.orEmpty()) }
     var confirm by rememberSaveable(id) { mutableStateOf<Boolean?>(null) }
     confirm?.let { cancel ->
-        ConfirmationDialog(if(cancel) "Cancel this lecture?" else "Apply this lecture exception?",
-            "${rule.code} · $day · $start–$end", "Confirm",{confirm=null},{
+        ConfirmationDialog(if(cancel) stringResource(R.string.ui_cancel_this_lecture) else stringResource(R.string.ui_apply_this_lecture_exception),
+            "${rule.code} · $day · $start–$end", stringResource(R.string.ui_confirm),{confirm=null},{
                 confirm=null
-                model.run("Saving occurrence…") {
+                model.run(context.getString(R.string.timetable_saving_occurrence)) {
                     model.repository.override(entry,LocalDate.parse(day),start,end,mode,cancel,note)
                     close()
                 }
             })
     }
     ScreenContent {
-        LectureCard(entry.display())
-        DetailRow("Date",entry.day.toString())
-        DetailRow("Recurrence",rule.cycle.name)
+        LectureCard(entry.display(context.resources))
+        DetailRow(stringResource(R.string.record_date),friendlyDate(entry.day))
+        DetailRow(stringResource(R.string.ui_recurrence),stringResource(rule.cycle.label))
         if (!entry.cancelled) confirmationActions(entry.row.occurrenceId)
-        if(rule.lecturer.isNotBlank()) DetailRow("Lecturers",rule.lecturer)
-        if(rule.credits.isNotBlank()) DetailRow("Credits",rule.credits)
+        if(rule.lecturer.isNotBlank()) DetailRow(stringResource(R.string.ui_lecturers),rule.lecturer)
+        if(rule.credits.isNotBlank()) DetailRow(stringResource(R.string.ui_credits),rule.credits)
         if(LocalDate.parse(entry.row.originalDay)>=LocalDate.now(model.zone())) {
             if(!editing) SecondaryButton(stringResource(R.string.qa_change_reschedule_or_cancel),{editing=true})
             else Panel {
-                DateField("Lecture date",date(day),{day=it.toString()})
-                Field("Start (HH:mm)",start){start=it}
-                Field("End (HH:mm)",end){end=it}
-                SelectionPills(Delivery.entries,mode,{mode=it}) {it.name}
-                Field("Reason or exception note",note){note=it}
+                DateField(stringResource(R.string.ui_lecture_date),date(day),{day=it.toString()})
+                Field(stringResource(R.string.ui_start_hh_mm),start){start=it}
+                Field(stringResource(R.string.ui_end_hh_mm),end){end=it}
+                SelectionPills(Delivery.entries,mode,{mode=it}) {stringResource(it.label)}
+                Field(stringResource(R.string.ui_reason_or_exception_note),note){note=it}
                 PrimaryButton(stringResource(R.string.qa_save_scheduled_exception),{confirm=false})
                 SecondaryButton(stringResource(R.string.qa_cancel_this_occurrence),{confirm=true})
             }
