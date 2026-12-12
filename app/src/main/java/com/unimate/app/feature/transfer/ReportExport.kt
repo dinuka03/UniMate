@@ -5,6 +5,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import com.unimate.app.R
+import com.unimate.app.data.local.SignatureStatus
 import com.unimate.app.domain.analytics.*
 import com.unimate.app.domain.calendar.CalendarEvent
 import com.unimate.app.domain.calendar.due
@@ -18,10 +20,36 @@ import java.util.Locale
 enum class ReportSection(val title: String) {
     Summary("Attendance summary"), Subjects("Subject summaries"), Composition("Attendance composition"),
     Bars("Subject comparison"), Weekly("Weekly trends"), Monthly("Monthly trends"), History("Attendance history"),
-    Absence("Absence reasons"), Cancellation("Cancellation reasons"), Forecasts("Targets and forecasts"), Pending("Pending confirmations")
+    Absence("Absence reasons"), Cancellation("Cancellation reasons"), Forecasts("Targets and forecasts"), Pending("Pending confirmations"),
+    Signatures("Signature statistics and statuses")
 }
 
-enum class CsvReport(val title: String) { History("Attendance records"), Subjects("Subject summaries"), Semester("Semester summary"), Planner("Planner tasks") }
+enum class CsvReport(val title: String) {
+    History("Attendance records"), Subjects("Subject summaries"), Semester("Semester summary"), Planner("Planner tasks"),
+    SignatureSummary("Signature statistics"), SignatureRecords("Signature records");
+
+    internal val signatureLabel: Int? get() = when (this) {
+        SignatureSummary -> R.string.signature_export_summary
+        SignatureRecords -> R.string.signature_export_records
+        else -> null
+    }
+}
+
+internal class SignatureExport(val rows: List<SignatureReportRow>, val text: (Int) -> String) {
+    val countHeaders get() = listOf(R.string.signature_signed, R.string.signature_not_signed, R.string.signature_pending,
+        R.string.signature_not_applicable, R.string.signature_rate).map(text)
+
+    fun status(status: SignatureStatus): String = text(when (status) {
+        SignatureStatus.SIGNED -> R.string.signature_signed
+        SignatureStatus.NOT_SIGNED -> R.string.signature_not_signed
+        SignatureStatus.PENDING -> R.string.signature_pending
+        SignatureStatus.NOT_APPLICABLE -> R.string.signature_not_applicable
+    })
+
+    fun records(filter: ReportFilter) = signatureSelection(rows, filter).filter { it.status != null }
+}
+
+private fun SignatureSummary.exportCounts(na: String): List<Any> = listOf(signed, notSigned, pending, notApplicable, rate ?: na)
 
 internal fun csvCell(value: Any?): String {
     if (value == null) return ""
@@ -38,8 +66,9 @@ private fun csv(rows: List<List<Any?>>) = rows.joinToString("\r\n", postfix = "\
 internal fun reportPercent(value: Double?) = value?.let { String.format(Locale.ROOT, "%.2f%%", it) } ?: "Unavailable"
 
 internal fun reportCsv(state: AnalyticsState, filter: ReportFilter, type: CsvReport, reasons: Boolean,
-    tasks: List<CalendarEvent>, moduleId: Long?, notes: Boolean = false,
+    tasks: List<CalendarEvent>, moduleId: Long?, notes: Boolean = false, signatures: SignatureExport? = null,
 ): ByteArray {
+    if (type.signatureLabel != null) return signatureCsv(requireNotNull(signatures), filter, type, notes)
     val rows = state.rows.filter(filter::matches)
     val totals = summarize(rows, state.now).counts
     return when (type) {
@@ -66,10 +95,32 @@ internal fun reportCsv(state: AnalyticsState, filter: ReportFilter, type: CsvRep
                     it.task?.status?.name, it.task?.priority?.name, it.details.semesterId, it.task?.moduleId) +
                     (if (notes) listOf(it.task?.notes) else emptyList())
             })
+        CsvReport.SignatureSummary, CsvReport.SignatureRecords -> error("Signature export requires signature records")
     }
 }
 
-internal fun reportPdf(state: AnalyticsState, filter: ReportFilter, sections: Set<ReportSection>, reasons: Boolean, notes: Boolean = false): ByteArray {
+private fun signatureCsv(export: SignatureExport, filter: ReportFilter, type: CsvReport, notes: Boolean): ByteArray {
+    val rows = export.records(filter)
+    val module = export.text(R.string.signature_export_module)
+    return if (type == CsvReport.SignatureSummary) {
+        val na = export.text(R.string.signature_rate_na)
+        csv(listOf(listOf(module) + export.countHeaders,
+            listOf(export.text(R.string.signature_export_total)) + summarizeSignatures(rows).exportCounts(na)) +
+            rows.groupBy { it.subject }.values.map { group ->
+                listOf(group.first().label) + summarizeSignatures(group).exportCounts(na)
+            })
+    } else {
+        val header = listOf(export.text(R.string.record_date), module, export.text(R.string.signature_status)) +
+            if (notes) listOf(export.text(R.string.signature_export_note)) else emptyList()
+        csv(listOf(header) + rows.sortedBy { it.day }.map { row ->
+            listOf(row.day, row.label, export.status(requireNotNull(row.status))) + if (notes) listOf(row.note) else emptyList()
+        })
+    }
+}
+
+internal fun reportPdf(state: AnalyticsState, filter: ReportFilter, sections: Set<ReportSection>, reasons: Boolean,
+    notes: Boolean = false, signatures: SignatureExport? = null,
+): ByteArray {
     val rows = state.rows.filter(filter::matches)
     val summary = summarize(rows, state.now)
     val counts = summary.counts
@@ -79,13 +130,30 @@ internal fun reportPdf(state: AnalyticsState, filter: ReportFilter, sections: Se
     val generated = Instant.ofEpochMilli(state.now).atZone(zone).toLocalDateTime().withNano(0)
     val document = PdfDocument()
     try {
-        val paper = ReportPages(document)
-        paper.line("Attendance report", 23f, true)
-        paper.line(term?.name ?: "All semesters", 15f, true)
-        paper.line("Period: ${filter.from ?: "Start"} to ${filter.through ?: "End"}")
-        filter.subject?.let { subject -> paper.line("Subject: ${rows.firstOrNull { it.subject == subject }?.subjectLabel ?: "No matching records"}") }
-        paper.line("Generated $generated ($zone)")
-        paper.line("Personal attendance records. UniMate reports are not official university-certified records.")
+        val signatureOnly = signatures?.takeIf { sections == setOf(ReportSection.Signatures) }
+        val paper = ReportPages(document, signatureOnly?.text?.invoke(R.string.signature_export_page) ?: "Page")
+        paper.line(signatureOnly?.text?.invoke(R.string.signature_export_title) ?: "Attendance report", 23f, true)
+        paper.line(term?.name ?: signatureOnly?.text?.invoke(R.string.signature_all_semesters) ?: "All semesters", 15f, true)
+        if (signatureOnly != null) {
+            val start = filter.from?.toString() ?: signatureOnly.text(R.string.signature_export_period_start)
+            val end = filter.through?.toString() ?: signatureOnly.text(R.string.signature_export_period_end)
+            paper.line("${signatureOnly.text(R.string.release_ui_dates)} · $start – $end")
+            filter.subject?.let { subject ->
+                val label = signatureOnly.rows.firstOrNull { it.subject == subject }?.label
+                    ?: rows.firstOrNull { it.subject == subject }?.subjectLabel
+                    ?: signatureOnly.text(R.string.signature_chart_empty)
+                paper.line("${signatureOnly.text(R.string.signature_export_module)} · $label")
+            }
+            paper.line("${signatureOnly.text(R.string.signature_export_generated)} · $generated ($zone)")
+        } else {
+            paper.line("Period: ${filter.from ?: "Start"} to ${filter.through ?: "End"}")
+            filter.subject?.let { subject ->
+                val label = rows.firstOrNull { it.subject == subject }?.subjectLabel ?: "No matching records"
+                paper.line("Subject: $label")
+            }
+            paper.line("Generated $generated ($zone)")
+            paper.line("Personal attendance records. UniMate reports are not official university-certified records.")
+        }
         fun section(section: ReportSection, render: () -> Unit) {
             if (section in sections) {
                 paper.section(section.title)
@@ -133,12 +201,36 @@ internal fun reportPdf(state: AnalyticsState, filter: ReportFilter, sections: Se
             }
         }
         section(ReportSection.Pending) { paper.line("${counts.pending} confirmations pending.") }
+        if (ReportSection.Signatures in sections && signatures != null) paper.signatures(signatures, filter, notes)
         paper.finish()
         return ByteArrayOutputStream().also(document::writeTo).toByteArray()
     } finally { document.close() }
 }
 
-private class ReportPages(private val doc: PdfDocument) {
+private fun ReportPages.signatures(export: SignatureExport, filter: ReportFilter, notes: Boolean) {
+    val rows = export.records(filter)
+    val module = export.text(R.string.signature_export_module)
+    val na = export.text(R.string.signature_rate_na)
+    fun summaryLine(label: String, items: List<SignatureReportRow>): String {
+        val totals = summarizeSignatures(items)
+        val counts = totals.exportCounts(na).dropLast(1)
+        val rate = totals.rate?.let(::reportPercent) ?: na
+        return (listOf(label) + counts + rate).joinToString(" | ")
+    }
+    section(export.text(R.string.signature_export_section))
+    line(export.text(R.string.signature_personal_records))
+    val groups = rows.groupBy { it.subject }.values
+    table((listOf(module) + export.countHeaders).joinToString(" | "),
+        listOf(summaryLine(export.text(R.string.signature_export_total), rows)) + groups.map { summaryLine(it.first().label, it) })
+    val header = listOf(export.text(R.string.record_date), module, export.text(R.string.signature_status)) +
+        if (notes) listOf(export.text(R.string.signature_export_note)) else emptyList()
+    table(header.joinToString(" | "), rows.sortedBy { it.day }.map { row ->
+        val fields = listOf(row.day.toString(), row.label, export.status(requireNotNull(row.status)))
+        (fields + if (notes) listOf(row.note) else emptyList()).joinToString(" | ")
+    }, emptyText = export.text(R.string.signature_chart_empty))
+}
+
+private class ReportPages(private val doc: PdfDocument, private val pageLabel: String) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var number = 0
     private var page = next()
@@ -178,7 +270,7 @@ private class ReportPages(private val doc: PdfDocument) {
         paint.color = Color.DKGRAY
         paint.textSize = 10f
         paint.typeface = Typeface.DEFAULT
-        page.canvas.drawText("Page $number", 507f, 815f, paint)
+        page.canvas.drawText("$pageLabel $number", 507f, 815f, paint)
         doc.finishPage(page)
     }
 
@@ -231,10 +323,10 @@ private class ReportPages(private val doc: PdfDocument) {
         line(title, 15f, true)
     }
 
-    fun table(header: String, rows: List<String>) {
+    fun table(header: String, rows: List<String>, emptyText: String = "No matching records.") {
         ensure(37f)
         line(header, 11f, true)
-        if (rows.isEmpty()) line("No matching records.")
+        if (rows.isEmpty()) line(emptyText)
         for (row in rows) for (part in wrap(row, 10f, false)) {
             if (y + 15 > 780) {
                 pageBreak()

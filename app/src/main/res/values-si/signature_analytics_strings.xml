@@ -1,4 +1,13 @@
 <resources>
+    <string name="signature_backup_content">කාලසටහන්, දිනදර්ශනය, සැලසුම්කරු, පැමිණීමේ සහ අත්සන් ඉතිහාසය, පෞද්ගලික ඉලක්ක සහ සහාය දක්වන සැකසුම් ඇතුළත් වේ.</string>
+    <string name="signature_backup_counts">අත්සන් ඉතිහාස සටහන් · දැනට %1$d / උපස්ථයේ %2$d</string>
+    <string name="signature_export_title">පෞද්ගලික අත්සන් වාර්තාව</string>
+    <string name="signature_export_section">අත්සන් සංඛ්‍යාලේඛන සහ තත්ත්ව</string>
+    <string name="signature_export_summary">අත්සන් සංඛ්‍යාලේඛන</string>
+    <string name="signature_export_records">අත්සන් වාර්තා</string>
+    <string name="signature_export_module">විෂය</string>
+    <string name="signature_export_total">එකතුව</string>
+    <string name="signature_export_note">අත්සන් සටහන</string>
     <string name="signature_analytics_tab">අත්සන්</string>
     <string name="signature_rate">අත්සන් ප්‍රතිශතය</string>
     <string name="signature_rate_na">අදාළ නැත</string>
@@ -35,4 +44,8 @@
     <string name="signature_through">දක්වා</string>
     <string name="signature_full_semester">සම්පූර්ණ අධ්‍යයන වාරය</string>
     <string name="signature_custom_dates">අභිරුචි දින</string>
+    <string name="signature_export_page">පිටුව</string>
+    <string name="signature_export_period_start">ආරම්භය</string>
+    <string name="signature_export_period_end">අවසානය</string>
+    <string name="signature_export_generated">සකස් කළ වේලාව</string>
 </resources>

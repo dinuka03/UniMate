@@ -30,7 +30,7 @@ class SignatureRepository(private val db: UniMateDatabase, private val schedule:
         "calendar_events", "lecture_responses", "signature_history",
     )
 
-    internal suspend fun reportRows(now: Long): List<SignatureReportRow> = db.withTransaction {
+    internal suspend fun reportRows(now: Long, includeNotes: Boolean = false): List<SignatureReportRow> = db.withTransaction {
         val semesters = schedule.semesters.first().associateBy { it.id }
         val responses = attendance.responses().associateBy { it.occurrenceId }
         val signatures = dao.latest().associateBy { it.occurrenceId }
@@ -42,16 +42,18 @@ class SignatureRepository(private val db: UniMateDatabase, private val schedule:
             val response = responses[row.occurrenceId]?.takeIf { it.timing == slot.timing }
             val availability = response?.answers?.availability
             if (availability == "cancelled" || availability == "reason") return@mapNotNull null
-            val status = if (now < slot.timing.substringAfter('/').toLong()) {
+            val ended = now >= slot.timing.substringAfter('/').toLong()
+            val revision = if (!ended) {
                 if (semester.archived) return@mapNotNull null
                 null
             } else {
                 if (availability != "on") return@mapNotNull null
-                signatures[row.occurrenceId]?.takeIf { it.versionId == row.versionId && it.timing == slot.timing }?.status
-                    ?: SignatureStatus.PENDING
+                signatures[row.occurrenceId]?.takeIf { it.versionId == row.versionId && it.timing == slot.timing }
             }
+            val status = if (ended) revision?.status ?: SignatureStatus.PENDING else null
             val label = listOf(slot.code, slot.title).filter(String::isNotBlank).distinct().joinToString(" · ")
-            SignatureReportRow(SubjectKey(row.semesterId, row.moduleId), label, occurrence.day, status)
+            SignatureReportRow(SubjectKey(row.semesterId, row.moduleId), label, occurrence.day, status,
+                if (includeNotes) revision?.note.orEmpty() else "")
         }
     }
 

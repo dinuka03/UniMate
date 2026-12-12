@@ -41,7 +41,7 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
     var end by rememberSaveable { mutableStateOf("") }
     var reasons by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf(false) }
-    var sections by remember { mutableStateOf(ReportSection.entries.toSet()) }
+    var sections by remember { mutableStateOf(ReportSection.entries.toSet() - ReportSection.Signatures) }
     var data by remember { mutableStateOf<ByteArray?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -61,6 +61,8 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
     }
     val filter = ReportFilter(semester = semester, subject = subject, from = from, through = through)
     val valid = filter.valid && (period != "Custom" || from?.year in 1900..2100 && through?.year in 1900..2100)
+    val includeSignatures = if (pdf) ReportSection.Signatures in sections else kind.signatureLabel != null
+    val attendanceOutput = if (pdf) sections.any { it != ReportSection.Signatures } else kind.signatureLabel == null
     fun operate(block: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -78,39 +80,60 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
         data = null
     }
     fun generate(share: Boolean) = operate {
-        val name = "UniMate-attendance-$today." + if (pdf) "pdf" else "csv"
+        val reportName = if (includeSignatures && !attendanceOutput) "signatures" else "attendance"
+        val name = "UniMate-$reportName-$today.${if (pdf) "pdf" else "csv"}"
         val mime = if (pdf) "application/pdf" else "text/csv"
         val bytes = withContext(Dispatchers.IO) {
-            if (pdf) reportPdf(state, filter, sections, reasons, notes)
+            val signatures = if (includeSignatures) SignatureExport(app.signatureRepository.reportRows(state.now, notes)) {
+                context.getString(it)
+            } else null
+            if (pdf) reportPdf(state, filter, sections, reasons, notes, signatures)
             else reportCsv(state, filter, kind, reasons,
-                if (kind == CsvReport.Planner) app.calendarRepository.observeTasks().first() else emptyList(), subject?.module, notes)
+                if (kind == CsvReport.Planner) app.calendarRepository.observeTasks().first() else emptyList(), subject?.module, notes, signatures)
         }
         if (share) shareDocument(context, name, mime, bytes)
         else { data = bytes; save.launch(name) }
     }
     ScreenContent {
         ExportChoice(stringResource(R.string.release_ui_format), if (pdf) "PDF" else "CSV", listOf("PDF", "CSV")) { pdf = it == "PDF" }
-        if (!pdf) ExportChoice(stringResource(R.string.release_ui_csv_content), kind, CsvReport.entries, { it.title }) { kind = it }
+        if (!pdf) ExportChoice(stringResource(R.string.release_ui_csv_content), kind, CsvReport.entries,
+            { entry -> entry.signatureLabel?.let { stringResource(it) } ?: entry.title }) { kind = it }
         ExportChoice(stringResource(R.string.release_ui_semester), semester, listOf(null) + state.semesters.map { it.id },
-            { id -> state.semesters.find { it.id == id }?.name ?: "All" }) { semester = it; subjectTerm = null; subjectModule = null }
+            { id -> state.semesters.find { it.id == id }?.name ?: stringResource(R.string.signature_all_semesters) }) {
+            semester = it; subjectTerm = null; subjectModule = null
+        }
         val subjects = state.rows.filter { semester == null || it.subject.semester == semester }.distinctBy { it.subject }
         ExportChoice(stringResource(R.string.release_ui_subject), subject, listOf(null) + subjects.map { it.subject }, { key ->
-            subjects.find { it.subject == key }?.subjectLabel ?: "All subjects"
+            subjects.find { it.subject == key }?.subjectLabel ?: stringResource(R.string.signature_all_modules)
         }) { subjectTerm = it?.semester; subjectModule = it?.module }
-        ExportChoice(stringResource(R.string.release_ui_dates), period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom")) { period = it }
+        ExportChoice(stringResource(R.string.release_ui_dates), period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom"),
+            { value -> stringResource(when (value) {
+                "Daily" -> R.string.cal_repeat_daily
+                "Weekly" -> R.string.cal_repeat_weekly
+                "Monthly" -> R.string.cal_repeat_monthly
+                "Custom" -> R.string.signature_custom_dates
+                else -> R.string.signature_full_semester
+            }) }) { period = it }
         if (period == "Custom") {
             OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.release_ui_from_yyyy_mm_dd)) }, isError = start.isNotEmpty() && from == null)
             OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.release_ui_through_yyyy_mm_dd)) }, isError = end.isNotEmpty() && through == null)
         }
-        Row { Checkbox(reasons, { reasons = it }); Text(stringResource(R.string.include_reasons), Modifier.padding(top = 12.dp)) }
-        Row { Checkbox(notes, { notes = it }); Text(stringResource(R.string.include_notes), Modifier.padding(top = 12.dp)) }
+        if (attendanceOutput) {
+            Row { Checkbox(reasons, { reasons = it }); Text(stringResource(R.string.include_reasons), Modifier.padding(top = 12.dp)) }
+        }
+        if (pdf || kind != CsvReport.SignatureSummary) {
+            Row { Checkbox(notes, { notes = it }); Text(stringResource(R.string.include_notes), Modifier.padding(top = 12.dp)) }
+        }
         if (pdf) ReportSection.entries.forEach { part ->
             Row {
                 Checkbox(part in sections, { checked -> sections = if (checked) sections + part else sections - part })
-                Text(part.title, Modifier.padding(top = 12.dp))
+                Text(if (part == ReportSection.Signatures) stringResource(R.string.signature_export_section) else part.title,
+                    Modifier.padding(top = 12.dp))
             }
         }
-        Text("${state.rows.count(filter::matches)} matching attendance records")
+        if (attendanceOutput) {
+            Text("${state.rows.count(filter::matches)} matching attendance records")
+        }
         if (!valid) Text(stringResource(R.string.release_ui_enter_a_valid_date_range))
         val ready = !busy && !state.loading && !state.failed && valid && (!pdf || sections.isNotEmpty())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -123,7 +146,7 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
 }
 
 @Composable
-internal fun <T> ExportChoice(label: String, selected: T, choices: List<T>, itemName: (T) -> String = { it.toString() },
+internal fun <T> ExportChoice(label: String, selected: T, choices: List<T>, itemName: @Composable (T) -> String = { it.toString() },
     choose: (T) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }

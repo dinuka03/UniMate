@@ -11,10 +11,12 @@ import org.json.JSONObject
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
+internal const val SignatureTargetsPreference = "signature_targets"
+
 class AnalyticsPreferences(context: Context) {
     private val store = context.applicationContext.userPreferences
     private val key = stringPreferencesKey("attendance_analytics")
-    private val signatureKey = stringPreferencesKey("signature_targets")
+    private val signatureKey = stringPreferencesKey(SignatureTargetsPreference)
     val values = store.data.map { decode(it[key]) }.distinctUntilChanged()
     val signatureTargets = store.data.map { decodeSignatures(it[signatureKey]) }.distinctUntilChanged()
 

@@ -16,6 +16,8 @@ import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
 
 internal const val BackupLimit = 16 * 1024 * 1024
+internal const val BackupSchema = 7
+internal const val LegacyBackupSchema = 6
 private const val MaxPasswordLength = 128
 private val prefix = "UNIMATE-ENC1".toByteArray(Charsets.US_ASCII)
 
@@ -79,7 +81,9 @@ internal fun readArchive(bytes: ByteArray, password: CharArray?): Pair<JSONObjec
     }
     val manifest = parseBackupObject(requireNotNull(parts["manifest.json"]))
     val records = requireNotNull(parts["records.json"])
-    require(manifest.getInt("format") == 1 && manifest.getInt("schema") == 6) { "Unsupported backup format or schema." }
+    require(manifest.getInt("format") == 1 && manifest.getInt("schema") in LegacyBackupSchema..BackupSchema) {
+        "Unsupported backup format or schema."
+    }
     require(manifest.getLong("created") > 0 && manifest.getString("appVersion").isNotBlank())
     require(manifest.getString("encryption") == if (encrypted) "AES-256-GCM/PBKDF2-SHA256" else "none")
     require(manifest.getString("sha256") == checksum(records)) { "Backup checksum does not match." }

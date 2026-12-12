@@ -110,7 +110,7 @@ fun BackupScreen(app: UniMateApplication) {
     ScreenContent {
         Panel {
             Text(stringResource(R.string.create_backup), style = MaterialTheme.typography.titleLarge)
-            Text("Includes timetables, Calendar, Planner, attendance history and supported preferences.")
+            Text(stringResource(R.string.signature_backup_content))
             Text("Last successful backup · " + (prefs?.get(repo.lastSuccess)?.let { DateFormat.getDateTimeInstance().format(Date(it)) } ?: "None"))
             Text("An unencrypted backup contains personal academic information. Forgotten backup passwords cannot be recovered.")
             OutlinedTextField(password, { password = it.take(128) }, label = { Text(stringResource(R.string.backup_password)) },
@@ -175,7 +175,10 @@ fun BackupScreen(app: UniMateApplication) {
             }
             validated?.let { result ->
                 Text("Created ${DateFormat.getDateTimeInstance().format(Date(result.created))}")
-                result.counts.forEach { (name, count) -> Text("${name.replace('_', ' ')} · ${current[name] ?: 0} current / $count backup") }
+                result.counts.forEach { (name, count) ->
+                    Text(if (name == SignatureHistoryTable) stringResource(R.string.signature_backup_counts, current[name] ?: 0, count)
+                        else "${name.replace('_', ' ')} · ${current[name] ?: 0} current / $count backup")
+                }
                 Button(enabled = !busy, onClick = { confirmed = true }) { Text(stringResource(R.string.replace_current)) }
             }
         }

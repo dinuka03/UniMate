@@ -1,4 +1,13 @@
 <resources>
+    <string name="signature_backup_content">Includes timetables, Calendar, Planner, attendance and signature history, personal targets, and supported preferences.</string>
+    <string name="signature_backup_counts">Signature history entries · %1$d current / %2$d in backup</string>
+    <string name="signature_export_title">Personal signature report</string>
+    <string name="signature_export_section">Signature statistics and statuses</string>
+    <string name="signature_export_summary">Signature statistics</string>
+    <string name="signature_export_records">Signature records</string>
+    <string name="signature_export_module">Module</string>
+    <string name="signature_export_total">Total</string>
+    <string name="signature_export_note">Signature note</string>
     <string name="signature_analytics_tab">Signatures</string>
     <string name="signature_rate">Signature rate</string>
     <string name="signature_rate_na">N/A</string>
@@ -35,4 +44,8 @@
     <string name="signature_through">Through</string>
     <string name="signature_full_semester">Full semester</string>
     <string name="signature_custom_dates">Custom dates</string>
+    <string name="signature_export_page">Page</string>
+    <string name="signature_export_period_start">Start</string>
+    <string name="signature_export_period_end">End</string>
+    <string name="signature_export_generated">Generated</string>
 </resources>

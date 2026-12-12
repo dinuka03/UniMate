@@ -30,6 +30,7 @@ data class SignatureReportRow(
     val label: String,
     val day: LocalDate,
     val status: SignatureStatus?,
+    val note: String = "",
 )
 
 data class SignatureSummary(
