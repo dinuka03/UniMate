@@ -1,11 +1,11 @@
 # UniMate release readiness
 
-Phase 09 covers verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
+Phase 09 and 09.1 cover verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
 
-- [x] Phase 08 integrated into `develop`. Phase 09 work is on `feature/testing-optimization`.
-- [x] The original timetable is local, untracked and ignored. Its blob is absent from the Phase 09 branch ancestry.
-- [ ] Resolve the historical exposure under separate authorization and verify the affected remote branch, local checkpoints and relevant cached copies. [Privacy audit and remediation plan](PRIVACY-AUDIT.md)
-- [x] Run all six Gradle tasks on the completion build and record exact APK sizes. The API 35 suite passed 33 tests and the JVM suite passed 88. [QA verification](QA-VERIFICATION.md)
+- [x] Phase 08 and Phase 09 integrated into `develop`. Phase 09.1 is on `feature/signature-tracking`.
+- [x] The original timetable is local, untracked and ignored. Its blob is absent from the Phase 09.1 branch ancestry.
+- [ ] Verify remediation of the historical GitHub exposure, including relevant commit and cached access, forks, clones and local history. The live productivity branch now points to the audited clean tip. [Earlier privacy audit and remediation plan](PRIVACY-AUDIT.md)
+- [x] Run all six Gradle tasks on the Phase 09.1 completion build and record exact APK sizes. [Phase 09.1-E QA verification](QA-VERIFICATION.md#phase-091-e-final-regression)
 - [x] Scan the debug, unsigned release and instrumentation APKs for private or sensitive files.
 - [x] Record cold and warm startup on the API 35 debug build while Gradle is idle.
 - [ ] Investigate variable debug startup and benchmark the optimized release on a representative device.
@@ -21,7 +21,7 @@ Phase 09 covers verification of the unsigned release candidate. Permanent signin
 - [ ] Review remaining published advisories and lint findings before distribution.
 - [ ] Measure and verify the permanently signed artifact in Phase 10 against the 15,000,000-byte release target.
 
-Attendance Signature Tracking is scheduled separately for Phase 09.1.
+Phase 08 and Phase 09 release acceptance remains open. The matrix retains outstanding device and workflow coverage alongside the Phase 09.1 evidence.
 
 ## Acceptance matrix
 
@@ -29,34 +29,35 @@ PASS applies to the evidence described in each row. Open device coverage is reco
 
 | Check | Status | Evidence or remaining coverage |
 | --- | --- | --- |
-| Application startup | PASS | Final API 35 debug build had median cold and warm launch times of 5,578 ms and 1,967 ms with Gradle idle. Optimized release performance acceptance remains open. |
+| Application startup | PASS | The Phase 09 API 35 debug build had median cold and warm launch times of 5,578 ms and 1,967 ms with Gradle idle. Optimized release performance acceptance remains open. |
 | Timetable import | NOT VERIFIED | Private PDF parser output matched the acceptance counts. Full import, review and activation still need a device walkthrough. |
 | Semester management | PASS | API 35 Room fixtures covered revisions, archives and retained schedules. |
 | Calendar | PASS | API 35 fixtures exercised event and catalog storage and navigation. |
-| Notifications | PARTIAL | API 35 verified permission denial, immediate posting after grant, inexact registration and scheduled exact delivery during deep Doze. Timed fallback delivery remains open. |
-| Repeat reminders | NOT VERIFIED | Domain and database coverage passed. Device delivery, timing and cancellation remain open. |
+| Notifications | PARTIAL | Phase 09 verified permission handling, inexact registration and exact delivery during API 35 Doze. Phase 09.1 verified actual lecture-end delivery, notification deep links and secret Sinhala notification text. Timed fallback delivery remains open. |
+| Repeat reminders | PARTIAL | API 35 delivered a signature-only repeat on a two-minute schedule after attendance was recorded. A separate cancellation completed after one delivery. Engine fixtures verified stale-action rejection. Representative-device timing and ignored system notifications remain open. |
 | Reboot recovery | PASS | Four widget bindings survived an API 35 reboot. After launcher initialization Android reported the next inexact alarm before manual app launch. Representative-device delivery remains open. |
 | Attendance workflow | PASS | API 35 fixtures verified explicit responses, stale actions and authoritative outcomes. |
 | Attendance corrections | PASS | API 35 fixtures preserved correction history and refreshed analytics. |
 | Reports | PASS | Android Compose and export fixtures verified chart drilldown and confirmed totals. |
 | Attendance calculator | PASS | Android Compose test verified changing the goal updates the forecast. |
+| Signature reporting and targets | PASS | API 35 Compose and domain tests verified separate attendance and signature statistics and target forecasts. |
 | Low-attendance warnings | PASS | API 35 fixtures covered permission and quiet-hour gates, cooldown and persistent deduplication. Physical delivery remains open. |
 | Widgets | PARTIAL | API 35 verified four bindings, privacy, refresh control, reboot recovery, and Attendance Overview resizing and navigation. Broader launcher and size coverage remain open. |
 | Academic Planner | PASS | API 35 fixture verified edits keep a single Calendar entry and completion can be reopened. Complete UI walkthrough remains open. |
 | Offline Assistant | PASS | Local query fixtures and an API 35 Compose test covered supported answers, empty data and chat clearing. |
 | Backup and restore | PASS | API 35 isolated round trip and interrupted restore journal recovery passed. Android's picker saved and reopened a disposable backup and UniMate validated it. Low-space and revoked-access cases remain open. |
-| Backup encryption | PASS | Encrypted round-trip and authentication fixtures passed. |
+| Backup encryption and compatibility | PASS | API 35 encrypted round-trip and authentication fixtures preserved signatures and corrections. Legacy backups and recovery journals restored without inferred signatures. |
 | App PIN protection | PASS | API 35 verified immediate relock, wrong and correct PIN entry, secure window, and notification deep-link gating. JVM fixtures cover cooldown boundaries. Longer timeouts and other device versions remain open. |
 | Biometric authentication | PARTIAL | API 35 verified device-credential unlock and cancellation. Biometric enrollment and fingerprint authentication remain open. |
-| PDF export | PASS | Android generated and rendered the native fixtures. The Sinhala export screen opened the Android share chooser for a generated PDF after the picker registry fix. |
-| CSV export | PASS | Native fixture preserved Unicode and totals. JVM coverage includes formula protection. Android saved a disposable CSV to Downloads and opened its share chooser. |
-| Sinhala localization | PARTIAL | API 35 displayed the Sinhala Planner count and all six navigation labels. Home dates, reminder text and other workflows still contain English fallback. |
+| PDF export | PASS | Android generated and rendered native fixtures, including signature reports. Phase 09 opened the Android share chooser from the Sinhala export screen. |
+| CSV export | PASS | Native fixtures preserved Unicode, signature filters, counts and optional notes. JVM coverage includes formula protection. Phase 09 saved a disposable CSV to Downloads and opened its share chooser. |
+| Sinhala localization | PARTIAL | API 35 displayed Sinhala navigation, signature confirmation, reports and calculator on a 320 dp viewport at 130% font scale. Home dates, cancellation reason choices and other workflows still contain English fallback. |
 | English localization | NOT VERIFIED | Representative English flows passed. Full English and system-language switching coverage remains open. |
 | Dark mode | PASS | API 35 Compose navigation test kept Settings usable after changing appearance. |
 | Accessibility | PARTIAL | API 35 verified the portrait and landscape 130% layouts and sampled visible TalkBack focus. Default-scale Sinhala label wrapping, spoken announcements, contrast and broader form-factor coverage remain open. |
-| Database migrations | PASS | API 35 migrated populated historical Room schemas 1 through 5 to schema 6. |
+| Database migrations | PASS | API 35 migrated populated historical Room schemas 1–6 to schema 7. Existing records survived without inferred signatures. |
 | Offline operation | NOT VERIFIED | Debug startup was observed with mobile data and Wi-Fi disabled. Full offline workflows remain open. |
-| APK size | PASS | Optimized unsigned release is 2,404,440 bytes against a 15,000,000-byte target. |
+| APK size | PASS | The Phase 09.1 optimized unsigned release is 2,471,800 bytes against a 15,000,000-byte target. |
 | Manifest permissions | PASS | Source components and packaged app permissions reviewed. |
 | Private data exclusion | PASS | Original PDF remains ignored and local. Final APK inspection found no matching file or suspect entries. |
-| Remote Git history privacy | FAIL | The original PDF remains reachable from the affected feature branch and local checkpoint history. |
+| Remote Git history privacy | OPEN | The earlier exposed branch now advertises a clean tip. Historical GitHub access, cached copies, forks and clones still require verification. |

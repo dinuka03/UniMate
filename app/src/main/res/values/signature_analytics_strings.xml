@@ -22,11 +22,11 @@
     <string name="signature_target_semester">Saving sets the target for the selected semester.</string>
     <string name="signature_target_global">Saving sets the default signature target.</string>
     <string name="signature_save_target">Save signature target</string>
-    <string name="signature_assumed_future">Assumed future lectures requiring a signature</string>
+    <string name="signature_assumed_future">Future lectures</string>
     <string name="signature_forecast_assumptions">Projections assume the selected future lectures take place and require a signature. Pending and Not Applicable records are excluded.</string>
     <string name="signature_analytics_failed">Could not read signature records.</string>
     <string name="signature_target_save_failed">Could not save the signature target.</string>
-    <string name="signature_invalid_forecast">Enter a target from 0.01% to 100% and up to 100,000 future lectures.</string>
+    <string name="signature_invalid_forecast" formatted="false">Enter a target from 0.01% to 100% and up to 100,000 future lectures.</string>
     <string name="signature_target_outcome">Target outcome</string>
     <string name="signature_target_achievable">Achievable</string>
     <string name="signature_target_unreachable">Unreachable with the assumed future lectures</string>

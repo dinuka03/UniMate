@@ -22,11 +22,11 @@
     <string name="signature_target_semester">සුරැකීමෙන් තෝරාගත් අධ්‍යයන වාරයට ඉලක්කය යෙදේ.</string>
     <string name="signature_target_global">සුරැකීමෙන් පෙරනිමි අත්සන් ඉලක්කය යෙදේ.</string>
     <string name="signature_save_target">අත්සන් ඉලක්කය සුරකින්න</string>
-    <string name="signature_assumed_future">අත්සනක් අවශ්‍ය යැයි උපකල්පනය කරන ඉදිරි දේශන</string>
+    <string name="signature_assumed_future">ඉදිරි දේශන</string>
     <string name="signature_forecast_assumptions">ඉදිරි දේශන පැවැත්වෙන බවත් අත්සනක් අවශ්‍ය බවත් ප්‍රක්ෂේපණයේදී උපකල්පනය කරයි. තහවුරු නොකළ සහ අදාළ නොවන වාර්තා ඇතුළත් නොවේ.</string>
     <string name="signature_analytics_failed">අත්සන් වාර්තා කියවිය නොහැකි විය.</string>
     <string name="signature_target_save_failed">අත්සන් ඉලක්කය සුරැකිය නොහැකි විය.</string>
-    <string name="signature_invalid_forecast">0.01% සිට 100% දක්වා ඉලක්කයක් සහ උපරිම ඉදිරි දේශන 100,000ක් ඇතුළත් කරන්න.</string>
+    <string name="signature_invalid_forecast" formatted="false">0.01% සිට 100% දක්වා ඉලක්කයක් සහ උපරිම ඉදිරි දේශන 100,000ක් ඇතුළත් කරන්න.</string>
     <string name="signature_target_outcome">ඉලක්කයේ ප්‍රතිඵලය</string>
     <string name="signature_target_achievable">ළඟා විය හැක</string>
     <string name="signature_target_unreachable">උපකල්පනය කළ ඉදිරි දේශන අනුව ළඟා විය නොහැක</string>

@@ -1,10 +1,54 @@
 # Phase 09 QA verification
 
-## Prioritized issue register
+## Phase 09.1-E final regression
+
+On 12 December 2026, regression continued from `136829d` on `feature/signature-tracking` using the existing `UniMatePhase09Api35` Android 15 emulator, JDK 21, Gradle 8.10.2 and Android build tools 35. The manual notification walkthrough used two synthetic lecture occurrences and a two-minute repeat interval.
+
+| Task | Result |
+| --- | --- |
+| `assembleDebug` | PASS |
+| `testDebugUnitTest` | PASS. 93 tests passed with zero failures, errors or skips. |
+| `lintDebug` | PASS. 0 errors and 8 warnings. |
+| `assembleRelease` | PASS. R8 and resource shrinking enabled. |
+| `assembleDebugAndroidTest` | PASS |
+| `connectedDebugAndroidTest` | PASS. 39 tests passed with zero failures, errors or skips. The connected XML reports 58.669 seconds of test time. |
+
+JUnit XML is in `app/build/test-results/testDebugUnitTest/`. Connected XML is in `app/build/outputs/androidTest-results/connected/debug/`. Local logs and emulator captures are under `app/build/outputs/phase091e-qa/`.
+
+| Workflow | Evidence |
+| --- | --- |
+| Lecture-end notification and independent answers | Android registered the exact alarm for 22:01 and posted the combined workflow's availability notification. The system notification opened the occurrence. Recording that the lecture took place and that the student attended left the signature unanswered. The 22:03 reminder asked only about the signature. Choosing **Sign NO** left attendance as attended, stored `NOT_SIGNED` and completed the reminder after two deliveries. |
+| Repeat, cancellation and stale actions | The second notification opened the Sinhala confirmation. Recording lecturer cancellation completed the reminder after one delivery, with actual attendance unset and signature history empty for that occurrence. The Room and reminder-engine fixture covers repeat and snooze timing, stale delivery attempts, stale revisions and timetable replacement. |
+| Signature reports and target calculator | API 35 Compose and JVM tests exercise separate reports, totals, target forecasts and eligibility. The compact Sinhala screen displayed one unsigned lecture and a 0% signature rate for the synthetic data. |
+| Room upgrade | The Android fixture seeds each schema from 1 through 6, migrates it to 7, checks retained data and verifies that signature history starts empty. |
+| Backup and restore | Android tests cover encrypted round trip, signature decisions and correction history, legacy backups and journals, invalid references, and interrupted restore recovery. |
+| PDF and CSV export | Android fixtures verify report filters, counts, Unicode and optional notes, and open the generated PDFs in Android's native renderer. JVM coverage includes CSV formula protection. |
+| English and Sinhala UI | The device walkthrough covered the English confirmation and Sinhala six-tab navigation, signature report and calculator at 320 dp and 130% font scale. Existing Compose tests cover compact navigation, language resources and the Sinhala export route. |
+| Notification privacy | With notification details hidden, Android posted the second lecture notification with `SECRET` visibility, a generic Sinhala title and a single open-confirmation action. The notification omitted the synthetic lecture's title and time. |
+
+The calculator's long future-lecture field label overlapped the save button at 320 dp and 130% font scale in Sinhala. Both languages use a shorter field label and retain the forecast explanation below it. A screenshot of the rebuilt debug APK confirmed separation between the label and the save button at the same size and font scale. The invalid-target resource explicitly marks its percent signs as literal in both languages, which removed the AAPT formatting warning.
+
+### APKs
+
+| APK under `app/build/outputs/apk/` | Exact bytes |
+| --- | ---: |
+| `debug/app-debug.apk` | 14,097,234 |
+| `release/app-release-unsigned.apk` | 2,471,800 |
+| `androidTest/debug/app-debug-androidTest.apk` | 1,282,614 |
+
+The optimized unsigned release is 12,528,200 bytes below the 15,000,000-byte limit. All three APKs passed the ZIP entry-name, PDF header and private-PDF size/SHA-256 scan.
+
+### Privacy and outstanding acceptance
+
+The original PDF is local, ignored and untracked. The full outgoing commit ancestry excludes the private blob. On 12 December the live `feature/student-productivity` ref advertised `a08d3ca`, whose ancestry also excludes that blob. Prior exposure remains a release blocker pending verification of GitHub commit or cached access, pull-request references, forks, clones and local history. [Earlier privacy audit](PRIVACY-AUDIT.md)
+
+Phase 08/09 acceptance remains open for full timetable import and review, representative-device alarm and widget behavior, biometric enrollment, constrained-storage and revoked-document-grant cases, broader English/Sinhala accessibility and localization, offline walkthroughs and optimized release performance. [Release-readiness checklist](RELEASE-READINESS.md)
+
+## Phase 09 prioritized issue register
 
 | Severity | Finding | Disposition |
 | --- | --- | --- |
-| Critical | The real private timetable remains reachable from an earlier remote feature branch and local checkpoint refs. | Release blocker. The develop and Phase 09 commit ranges exclude the real PDF blob. Separate owner authorization is required for remote and local history cleanup. |
+| Critical | The real private timetable previously appeared in a remote feature branch and local checkpoint refs. | Historical exposure remains a release blocker. See the Phase 09.1-E privacy recheck above. |
 | High | Deeply nested backup JSON could reach the recursive Android parser. Unverified recovery writes could let restore proceed with no readable fallback. | Added strict UTF-8 decoding and a nesting limit before parsing, limited password arguments before PBKDF2, and verified both persisted recovery copies before replacing data. |
 | High | PIN throttling used the wall clock. Changing the time could shorten the waiting period. | Uses persisted monotonic deadlines and a boot identifier. A reboot starts the current penalty again. The PIN still uses a salted PBKDF2 verifier. |
 | High | A stale notification action could be accepted for a record already marked obsolete if its stamp and question returned. Restoring could also let a queued observer snapshot reconcile the previous dataset. | Stamped actions require the currently pending delivery. Restore invalidates pre-restore observer generations and reconciles the replacement before releasing the scheduler lock. |

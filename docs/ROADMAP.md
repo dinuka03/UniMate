@@ -14,6 +14,7 @@ UniMate is an offline-first Android companion for students who want to organize 
 | 07. Student productivity | Add three Android home screen widgets, Academic Planner with Calendar and reminder integration, and the offline UniMate Assistant. | Verify active-semester widget data and navigation, task lifecycle and reminders, and local assistant answers. |
 | 08. Settings, backup, exports, privacy, and language | Versioned backups and replacement restore, periodic backup, native PDF and CSV exports, optional app lock, and selectable English and Sinhala resources. | Verify backup recovery, document sharing, lock entry points, and Sinhala coverage. Remaining English production text and Android rendering checks are documented. |
 | 09. Release-readiness audit and hardening | Audit repository privacy and runtime behavior. Harden timetable import, backup, notification and PIN handling. Expand Sinhala coverage. | [QA verification](QA-VERIFICATION.md) and [release-readiness checklist](RELEASE-READINESS.md). Production approval is gated on the remaining privacy and acceptance checks. |
+| 09.1. Attendance signature tracking | Combine lecture-end confirmation while recording attendance and signature decisions independently. Add signature history, statistics, a personal target calculator, localized UI and signature-aware data transfer. | Implementation complete on `feature/signature-tracking`. See the [final regression](QA-VERIFICATION.md#phase-091-e-final-regression) and [open release gates](RELEASE-READINESS.md). |
 | 10. Final distribution | Permanent signing and distribution verification. | Verify signed artifacts and the release APK size target before publishing. |
 
 ## Phase 07 integration
@@ -37,7 +38,12 @@ UniMate is an offline-first Android companion for students who want to organize 
 - Resolve the outstanding historical timetable exposure under a separately approved remediation. Review all advertised refs and coordinate cleanup of caches, forks, clones and affected local refs where applicable.
 - Complete representative device coverage, particularly reboot and alarms, multi-widget lifecycle, PIN and supported biometrics, accessibility, and remaining Sinhala production strings. See the [privacy audit](PRIVACY-AUDIT.md) and [Sinhala inventory](SINHALA-LOCALIZATION-INVENTORY.md).
 - Phase 10 retains permanent signing and distribution after release readiness is approved.
-- Phase 09.1 is approved for future implementation. Schedule one combined post-lecture notification at the lecture end time. Record actual attendance and signature status independently, with Sign Yes, Sign No, Pending and Not Applicable as signature outcomes. Use existing repeat reminder settings. Keep separate signature history and statistics, and preserve actual attendance when recording a signature. Integrate signature data with reports, backup, restore, exports and localization.
+
+## Phase 09.1 integration
+
+- One combined notification is scheduled at lecture end. Sign Yes, Sign No, Pending and Not Applicable are recorded independently from attendance. The existing reminder cadence applies to unanswered questions, with cancellations and stale actions handled by the existing workflow.
+- Room schema 7 retains populated versions 1–6 without inferring signatures. Reports, signature targets, versioned backups, restore, PDF and CSV exports include signature data. Legacy backups restore without signatures.
+- Phase 08/09 device acceptance and historical GitHub privacy verification remain release gates. See the [release-readiness checklist](RELEASE-READINESS.md).
 
 ## Product requirements
 
