@@ -36,7 +36,26 @@ data class Candidate(
     val cadence: Cadence = Cadence(),
     val availableAt: Long? = at,
     val reportSubject: com.unimate.app.domain.analytics.SubjectKey? = null,
+    val combined: Boolean = false,
+    val signaturePending: Boolean = false,
+    val actionRevision: String? = null,
 )
+
+internal fun postLectureCandidate(
+    slot: LectureSlot, answers: Answers, signatureUnanswered: Boolean, versionId: Long, zone: ZoneId,
+    now: Long, settings: NoticeSettings, cadenceFor: (String) -> Cadence,
+): Candidate? {
+    if (now < slot.ends || slot.cancelled || answers.availability == "cancelled") return null
+    val question = answers.question(ended = true)
+    if (question == null && !signatureUnanswered) return null
+    val key = "lecture/${slot.id}/${slot.timing}/combined/$versionId"
+    val cadence = cadenceFor(key)
+    val at = if (settings.enabled && settings.after && question != Question.Cancellation) {
+        nextPrompt(slot.ends, now, null, millis(slot.date.plusDays(1), 0, zone), zone, settings, cadence)
+    } else null
+    return Candidate(key, ReminderKind.Attendance, slot.title, slot.details, at, slot, question, cadence,
+        availableAt = slot.ends, combined = true, signaturePending = signatureUnanswered && answers.availability == "on")
+}
 
 fun lectureCandidate(
     slot: LectureSlot,

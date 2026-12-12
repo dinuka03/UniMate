@@ -414,7 +414,7 @@ fun UniMateNavHost(
             screen(Destination.RECORDS) {
                 androidx.compose.runtime.key(recordLink) { RecordsScreen(openRecord, currentAttendance, currentClock, recordLink) }
             }
-            screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen(attendance, recordId) }
+            screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen(attendance, recordId, productivity?.signatureRepository) }
             screen(Destination.REPORTS) {
                 if (analytics == null) ReportsScreen({ open(Destination.CALCULATOR) })
                 else androidx.compose.runtime.key(reportNonce) {

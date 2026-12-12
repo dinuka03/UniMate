@@ -27,6 +27,9 @@ data class SignatureRevision(
 interface SignatureDao {
     @Insert suspend fun append(revision: SignatureRevision)
 
+    @Query("SELECT COUNT(*) FROM signature_history")
+    fun observeRevisionCount(): Flow<Int>
+
     @Query("SELECT * FROM signature_history WHERE id IN (SELECT MAX(id) FROM signature_history GROUP BY occurrenceId)")
     suspend fun latest(): List<SignatureRevision>
 

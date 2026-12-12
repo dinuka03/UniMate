@@ -22,6 +22,33 @@ class ReminderPlanTest {
                           slot: LectureSlot = this.slot, cadence: Cadence = Cadence()) =
         lectureCandidate(slot, answers, zone, now, settings) { cadence }
 
+    @Test fun combinedConfirmationUsesOneCadenceAndKeepsOnlyUnresolvedQuestions() {
+        fun combined(answers: Answers, signature: Boolean, version: Long = 1, cadence: Cadence = Cadence()) =
+            postLectureCandidate(slot, answers, signature, version, zone, end, base) { cadence }
+        val unknown = requireNotNull(combined(Answers(), true))
+        assertEquals(end, unknown.at)
+        assertEquals(Question.PastAvailability, unknown.question)
+        assertFalse(unknown.signaturePending)
+        val held = Answers(availability = "on")
+        val both = requireNotNull(combined(held, true))
+        assertEquals(unknown.key, both.key)
+        assertEquals(Question.Actual, both.question)
+        assertTrue(both.signaturePending)
+        val cadence = Cadence(attempts = 1, last = end)
+        val signedOnly = requireNotNull(combined(held, false, cadence = cadence))
+        assertEquals(Question.Actual, signedOnly.question)
+        assertFalse(signedOnly.signaturePending)
+        val attended = held.copy(actual = "yes")
+        val attendedOnly = requireNotNull(combined(attended, true, cadence = cadence))
+        assertNull(attendedOnly.question)
+        assertTrue(attendedOnly.signaturePending)
+        assertEquals(end + 30 * 60_000L, attendedOnly.at)
+        assertNotEquals(attendedOnly.key, combined(attended, true, version = 2)?.key)
+        assertNull(combined(attended, false))
+        assertNull(combined(Answers(availability = "reason"), true)?.at)
+        assertNull(combined(Answers(availability = "cancelled"), true))
+    }
+
     @Test fun preLectureOffsetAndUniqueAdjacentAndOverlappingSessions() {
         val rows = listOf(slot, slot.copy(id="course-b", starts=end, ends=at(660)),
             slot.copy(id="course-c", starts=at(550), ends=at(650)))

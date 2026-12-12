@@ -25,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,16 +61,19 @@ class SignatureDatabaseTest {
 
                 val pending = eligible.getValue(first.id)
                 assertEquals(SignatureStatus.PENDING, pending.status)
+                assertFalse(signatures.save(pending, SignatureStatus.SIGNED, now))
+                val held = Answers(availability = "on")
+                assertTrue(attendance.save(first.id, first.slot, null, held, DecisionSource.InApp, now))
                 assertTrue(signatures.save(pending, SignatureStatus.SIGNED, now))
-                assertNull(db.reminderDao().response(first.id))
+                assertEquals(held, db.reminderDao().response(first.id)?.answers)
                 val signed = signatures.records(now).single { it.occurrenceId == first.id }
-                assertTrue(attendance.save(first.id, first.slot, null, answers, DecisionSource.InApp, now + 1))
+                assertTrue(attendance.save(first.id, first.slot, db.reminderDao().response(first.id), answers, DecisionSource.InApp, now + 1))
                 assertEquals(signed, signatures.records(now).single { it.occurrenceId == first.id })
                 assertFalse(signatures.save(pending, SignatureStatus.NOT_APPLICABLE, now + 2))
                 assertFalse(signatures.save(signed, SignatureStatus.SIGNED, now + 2))
                 assertTrue(signatures.save(signed, SignatureStatus.NOT_SIGNED, now + 3, "Correction fixture"))
                 assertEquals(answers, db.reminderDao().response(first.id)?.answers)
-                assertEquals(1, attendance.history(first.id).first().size)
+                assertEquals(2, attendance.history(first.id).first().size)
                 first.id
             }
             withDatabase(open()) { db ->
@@ -112,6 +114,9 @@ class SignatureDatabaseTest {
             val eligible = signatures.records(now, semester).associateBy { it.occurrenceId }
             assertEquals(setOf(firstId, secondId), eligible.keys)
             val first = eligible.getValue(firstId)
+            val second = eligible.getValue(secondId)
+            db.reminderDao().saveResponse(LectureResponse(firstId, first.timing, Answers(availability = "on"), now))
+            db.reminderDao().saveResponse(LectureResponse(secondId, second.timing, Answers(availability = "on"), now))
             val later = Instant.parse("2030-02-05T11:00:00Z").toEpochMilli()
             val futureId = slots.single { it.day == day.plusWeeks(4) }.row.occurrenceId
             val future = signatures.records(later, semester).single { it.occurrenceId == futureId }

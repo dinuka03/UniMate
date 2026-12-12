@@ -1,6 +1,8 @@
 package com.unimate.app.feature.reminder
 
 import com.unimate.app.R
+import com.unimate.app.data.local.SignatureStatus
+import com.unimate.app.feature.attendance.SignatureChoices
 import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
@@ -244,7 +246,8 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
                 rows.take(60).forEach { item ->
                     Panel {
                         SectionHeader(item.title)
-                        SupportingText(item.question?.prompt ?: item.body.lineSequence().first())
+                        SupportingText(if (item.combined) stringResource(item.confirmationLabel)
+                            else item.question?.prompt ?: item.body.lineSequence().first())
                         item.at?.let { DetailRow("Next reminder", displayReminderTime(it)) }
                         if (item.cadence.attempts > 0) DetailRow("Delivery attempts", item.cadence.attempts.toString())
                         item.cadence.last?.let { DetailRow("Last reminder attempt", displayReminderTime(it)) }
@@ -271,10 +274,10 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
 @Composable
 private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: (String) -> Unit, back: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val question = requireNotNull(item.question)
+    val question = item.question
     val yesNo = question in setOf(Question.Availability, Question.PastAvailability, Question.Intention, Question.Actual)
-    var reason by rememberSaveable(item.key) { mutableStateOf<Reason?>(null) }
-    var note by rememberSaveable(item.key) { mutableStateOf("") }
+    var reason by rememberSaveable(item.key, question) { mutableStateOf<Reason?>(null) }
+    var note by rememberSaveable(item.key, question) { mutableStateOf("") }
     var showSnooze by rememberSaveable(item.key) { mutableStateOf(false) }
     var busy by remember(item.key) { mutableStateOf(false) }
     var failed by remember(item.key) { mutableStateOf(false) }
@@ -282,7 +285,8 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
         busy=true
         scope.launch {
             try {
-                failed = !ui.engine.respond(item.key, reply, reason=reason, note=note, snoozeMinutes=duration)
+                failed = !ui.engine.respond(item.key, reply, reason=reason, note=note, snoozeMinutes=duration,
+                    expectedQuestion=question, expectedRevision=item.actionRevision)
                 if (!failed && reply == Reply.Snooze) back()
                 if (!failed && editSchedule) item.lecture?.id?.let(onLectureDetails)
             } catch (error: Exception) {
@@ -291,15 +295,35 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
             } finally { busy=false }
         }
     }
+    fun sign(status: SignatureStatus) {
+        busy = true
+        scope.launch {
+            try { failed = !ui.engine.respondSignature(item.key, status, item.actionRevision) }
+            catch (error: Exception) {
+                if (error is CancellationException) throw error
+                failed = true
+            } finally { busy = false }
+        }
+    }
     ScreenContent {
         Panel {
             SectionHeader(item.title)
             SupportingText(item.body)
-            Text(question.prompt, style=MaterialTheme.typography.titleMedium)
+            val prompt = if (item.combined) when (question) {
+                Question.PastAvailability -> R.string.signature_lecture_held
+                Question.Cancellation -> R.string.lecture_cancel_question
+                Question.Actual -> R.string.lecture_did_attend
+                Question.ActualAbsence -> R.string.lecture_absence_after_question
+                else -> null
+            } else null
+            (prompt?.let { stringResource(it) } ?: question?.prompt)?.let {
+                Text(it, style=MaterialTheme.typography.titleMedium)
+            }
             if (yesNo) {
-                PrimaryButton(stringResource(R.string.qa_yes), {send(Reply.Yes)}, enabled=!busy)
-                SecondaryButton(stringResource(R.string.qa_no), {send(Reply.No)}, enabled=!busy)
-            } else {
+                val actual = item.combined && question == Question.Actual
+                PrimaryButton(stringResource(if (actual) R.string.stat_attended else R.string.qa_yes), {send(Reply.Yes)}, enabled=!busy)
+                SecondaryButton(stringResource(if (actual) R.string.stat_absent else R.string.qa_no), {send(Reply.No)}, enabled=!busy)
+            } else if (question != null) {
                 val reasons = Reason.entries.filter { it.cancellation == (question == Question.Cancellation) }
                 SelectionPills<Reason?>(reasons, reason, { reason=it }) { it?.label.orEmpty() }
                 OutlinedTextField(note, {note=it.take(1000)}, Modifier.fillMaxWidth(), label={Text(stringResource(R.string.qa_optional_note))})
@@ -307,13 +331,25 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
                 if (reason == Reason.Postponed) SecondaryButton(stringResource(R.string.qa_confirm_and_open_timetable_details),
                     { send(Reply.Reason, editSchedule = true) }, enabled = !busy)
             }
-            SecondaryButton(stringResource(R.string.qa_remind_later), {showSnooze=!showSnooze}, enabled=!busy)
-            if(showSnooze) {
+            if (item.signaturePending) {
+                SectionHeader(stringResource(R.string.signature_question))
+                SignatureChoices(enabled = !busy, onSelect = ::sign)
+            }
+            if (question != Question.Cancellation || !item.combined) SecondaryButton(stringResource(R.string.qa_remind_later), {showSnooze=!showSnooze}, enabled=!busy)
+            if(showSnooze && (question != Question.Cancellation || !item.combined)) {
                 PrimaryButton(stringResource(R.string.qa_use_default_snooze), {send(Reply.Snooze)}, enabled=!busy)
                 IntervalSetting("Snooze for", 0, listOf(5,15,30,60)) { if(!busy) send(Reply.Snooze,it) }
             }
-            if(failed) ErrorState("This confirmation could not be saved. Reopen it from the queue.")
+            if(failed) ErrorState(stringResource(R.string.signature_confirmation_failed))
         }
         SecondaryButton(stringResource(R.string.qa_back_to_notification_center), back)
     }
+}
+
+internal val Candidate.confirmationLabel: Int get() = when (question) {
+    Question.PastAvailability -> R.string.signature_confirm_lecture
+    Question.Cancellation -> R.string.lecture_cancel_question
+    null -> R.string.signature_question
+    else -> if (signaturePending) R.string.signature_confirm_both else if (question == Question.ActualAbsence)
+        R.string.lecture_absence_after_question else R.string.lecture_did_attend
 }

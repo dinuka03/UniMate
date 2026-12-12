@@ -198,7 +198,9 @@ private fun DecisionBadges(record: AttendanceRecord, now: Long) {
 }
 
 @Composable
-fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?) {
+fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?,
+    signatures: com.unimate.app.data.repository.SignatureRepository? = null,
+) {
     val state = model?.state?.collectAsStateWithLifecycle()?.value
     val record = (state as? AttendanceState.Ready)?.records?.firstOrNull { it.id == id }
     if (model == null || record == null) {
@@ -264,6 +266,7 @@ fun AttendanceRecordDetailsScreen(model: AttendanceViewModel?, id: String?) {
             }
             history.lastOrNull()?.let { DetailRow("First response", displayReminderTime(it.recordedAt)) }
         }
+        if (signatures != null) SignatureRecordPanel(signatures, record, now)
         if (question != null && correction == null) Panel {
             SectionHeader(question.prompt)
             if (question in setOf(Question.Availability, Question.PastAvailability, Question.Intention, Question.Actual)) {

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.unimate.app.data.local.LectureResponse
 import com.unimate.app.data.local.ReminderDelivery
 import com.unimate.app.data.local.SemesterEntity
+import com.unimate.app.data.local.SignatureStatus
 import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.AttendanceRepository
@@ -15,6 +16,7 @@ import com.unimate.app.domain.analytics.*
 import com.unimate.app.data.repository.LectureOccurrence
 import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.data.repository.ScheduleRepository
+import com.unimate.app.data.repository.SignatureRepository
 import com.unimate.app.domain.calendar.CalendarEvent
 import com.unimate.app.domain.reminder.*
 import java.time.Clock
@@ -51,7 +53,7 @@ data class ReminderOverview(val queue: List<Candidate> = emptyList(), val next: 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReminderEngine internal constructor(
     private val database: UniMateDatabase,
-    schedule: ScheduleRepository,
+    private val schedule: ScheduleRepository,
     calendar: CalendarRepository,
     val preferences: NoticePreferences,
     private val platform: ReminderPlatform,
@@ -61,6 +63,8 @@ class ReminderEngine internal constructor(
 ) {
     private val dao = database.reminderDao()
     private val attendance = AttendanceRepository(database, schedule)
+    private val signatures = SignatureRepository(database, schedule)
+    private val signatureDao = database.signatureDao()
     private val lock = Mutex()
     @Volatile private var restoreRevision = 0L
     private val overviewState = MutableStateFlow(ReminderOverview())
@@ -72,7 +76,7 @@ class ReminderEngine internal constructor(
     }
     private val snapshots = combine(agenda, calendar.observeSaved(), settings, analytics, schedule.semesters, ::Snapshot)
 
-    suspend fun observe() = combine(snapshots, dao.observeResponses()) { snapshot, _ -> snapshot }.collect { snapshot ->
+    suspend fun observe() = combine(snapshots, dao.observeResponses(), signatureDao.observeRevisionCount()) { snapshot, _, _ -> snapshot }.collect { snapshot ->
         val revision = restoreRevision
         lock.withLock { if (revision == restoreRevision) reconcile(snapshot, deliver = false) }
     }
@@ -87,13 +91,18 @@ class ReminderEngine internal constructor(
     }
 
     suspend fun respond(key: String, reply: Reply, stamp: Long? = null, reason: Reason? = null,
-        note: String = "", snoozeMinutes: Int? = null): Boolean = lock.withLock {
+        note: String = "", snoozeMinutes: Int? = null, expectedQuestion: Question? = null,
+        expectedRevision: String? = null,
+    ): Boolean = lock.withLock {
         val snapshot = snapshots.first()
         val now = clock.millis()
         val current = plan(snapshot, now)
         val candidate = current.firstOrNull { it.key == key } ?: return@withLock false
         val lecture = candidate.lecture ?: return@withLock false
-        val question = candidate.question ?: return@withLock false
+        val question = candidate.question
+        if (expectedQuestion != null && expectedQuestion != question) return@withLock false
+        if (candidate.combined && ((stamp != null && reply != Reply.Snooze) || expectedRevision != candidate.actionRevision))
+            return@withLock false
         val old = dao.delivery(key)
         if (stamp != null && (old?.lastAttempt != stamp || old.status != "Pending")) return@withLock false
         val saved = dao.response(lecture.id)
@@ -106,9 +115,14 @@ class ReminderEngine internal constructor(
                 if (now >= lecture.ends || response.availability != "on") return@withLock false
                 response.copy(intention = "", intentionReason = "", intentionNote = "")
             }
-            else -> response.answer(question, reply, reason, note.trim().take(1000)) ?: return@withLock false
+            else -> response.answer(question ?: return@withLock false, reply, reason, note.trim().take(1000))
+                ?: return@withLock false
         }
         val written = database.withTransaction {
+            if (!currentOccurrence(occurrence, slot.timing)) return@withTransaction false
+            if (candidate.combined && (dao.response(lecture.id) != saved ||
+                    actionRevision(dao.response(lecture.id), signatureDao.latest(lecture.id), lecture.timing, occurrence.row.versionId) != expectedRevision))
+                return@withTransaction false
             if (reply != Reply.Snooze && !attendance.save(lecture.id, slot, saved, revised,
                     if (stamp == null) DecisionSource.InApp else DecisionSource.Notification, now)) return@withTransaction false
             val row = old ?: candidate.delivery(now)
@@ -116,14 +130,56 @@ class ReminderEngine internal constructor(
                 val minutes = (snoozeMinutes ?: snapshot.settings.snoozeMinutes).coerceIn(1, 1440)
                 dao.save(row.copy(snoozedUntil = now + minutes * 60_000L, status = "Snoozed", updated = now))
             } else {
-                dao.save(row.copy(status = "Completed", snoozedUntil = null, updated = now))
+                val continues = candidate.combined && revised.availability != "cancelled" &&
+                    (revised.question(ended = true) != null || signatures.record(slot.semesterId, lecture.id, now)?.status == SignatureStatus.PENDING)
+                dao.save(row.copy(status = if (continues) "Partial" else "Completed", snoozedUntil = null, updated = now))
             }
             true
         }
         if (!written) return@withLock false
         platform.dismiss(key)
-        reconcile(snapshot, deliver = reply != Reply.Snooze)
+        reconcile(snapshots.first(), deliver = !candidate.combined && reply != Reply.Snooze)
         true
+    }
+
+    suspend fun respondSignature(key: String, status: SignatureStatus, expectedRevision: String?): Boolean = lock.withLock {
+        if (status == SignatureStatus.PENDING) return@withLock false
+        val snapshot = snapshots.first()
+        val now = clock.millis()
+        val candidate = plan(snapshot, now).firstOrNull { it.key == key && it.signaturePending } ?: return@withLock false
+        if (candidate.actionRevision != expectedRevision) return@withLock false
+        val lecture = requireNotNull(candidate.lecture)
+        val occurrence = snapshot.agenda.lectures.single { it.row.occurrenceId == lecture.id }
+        val written = database.withTransaction {
+            if (!currentOccurrence(occurrence, lecture.timing)) return@withTransaction false
+            if (actionRevision(dao.response(lecture.id), signatureDao.latest(lecture.id), lecture.timing, occurrence.row.versionId) != expectedRevision)
+                return@withTransaction false
+            val record = signatures.record(occurrence.row.semesterId, lecture.id, now) ?: return@withTransaction false
+            if (record.status != SignatureStatus.PENDING || !signatures.save(record, status, now)) return@withTransaction false
+            val remaining = answersFor(lecture, dao.response(lecture.id)).question(ended = true) != null
+            val delivery = dao.delivery(key) ?: candidate.delivery(now)
+            dao.save(delivery.copy(status = if (remaining) "Partial" else "Completed", snoozedUntil = null, updated = now))
+            true
+        }
+        if (!written) return@withLock false
+        platform.dismiss(key)
+        reconcile(snapshots.first(), deliver = false)
+        true
+    }
+
+    private suspend fun currentOccurrence(expected: LectureOccurrence, timing: String): Boolean {
+        val semester = database.scheduleDao().semester(expected.row.semesterId) ?: return false
+        if (!semester.active || semester.archived) return false
+        val current = schedule.currentOccurrences(semester.id, expected.row.occurrenceId).singleOrNull() ?: return false
+        return !current.cancelled && current.row.versionId == expected.row.versionId && current.attendanceSlot(zone(semester)).timing == timing
+    }
+
+    private fun actionRevision(response: LectureResponse?, signature: com.unimate.app.data.local.SignatureRevision?,
+        timing: String, version: Long,
+    ): String {
+        val attendance = response?.takeIf { it.timing == timing }
+        val signed = signature?.takeIf { it.timing == timing && it.versionId == version }
+        return "${attendance?.updated}/${attendance?.answers?.availability}/${attendance?.answers?.actual}/${signed?.id}"
     }
 
     suspend fun changeIntention(id: String): Boolean = lock.withLock {
@@ -161,7 +217,9 @@ class ReminderEngine internal constructor(
                 } == true
                 dao.save(record.copy(status = if (stillScheduled) "Superseded" else "Cancelled", updated = now))
                 platform.dismiss(record.key)
-            } else if (!allowed || next.at == null && record.attempts == 0) platform.dismiss(record.key)
+            } else if (!allowed || next.question == Question.Cancellation || next.at == null && record.attempts == 0) {
+                platform.dismiss(record.key)
+            }
         }
         if (allowed) {
             val existing = records.associateBy { it.key }
@@ -202,6 +260,8 @@ class ReminderEngine internal constructor(
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val responses = dao.responses().associateBy { it.occurrenceId }
         val deliveries = dao.deliveries(now - RETENTION).associateBy { it.key }
+        val signatureRows = signatureDao.latest().associateBy { it.occurrenceId }
+        val versions = snapshot.agenda.lectures.associate { it.row.occurrenceId to it.row.versionId }
         val slots = slots(snapshot.agenda, zone)
         val queued = deliveries.values.mapNotNull { it.occurrenceId }.toSet()
         val eligible = slots.filter { slot ->
@@ -211,11 +271,21 @@ class ReminderEngine internal constructor(
         val active = eligible.filterNot { answersFor(it, responses[it.id]).availability == "cancelled" }
         val cancelledIds = eligible.map { it.id }.toSet() - active.map { it.id }.toSet()
         val lecturePlan = active.mapNotNull { slot ->
-            val recorded = responses[slot.id]?.answers
-            if (recorded?.availability == "on" && recorded.actual in setOf("yes", "no")) return@mapNotNull null
-            lectureCandidate(slot, answersFor(slot, responses[slot.id]), zone, now, snapshot.settings) { key ->
+            val saved = responses[slot.id]
+            val response = answersFor(slot, saved)
+            if (saved?.answers?.actual in setOf("yes", "no") && (now < slot.ends || saved?.timing != slot.timing)) return@mapNotNull null
+            val cadence: (String) -> Cadence = { key ->
                 val row = deliveries[key]
                 Cadence(row?.attempts ?: 0, row?.lastAttempt, row?.snoozedUntil)
+            }
+            if (now < slot.ends) lectureCandidate(slot, response, zone, now, snapshot.settings, cadence)
+            else {
+                val version = versions.getValue(slot.id)
+                val signature = signatureRows[slot.id]?.takeIf { it.versionId == version && it.timing == slot.timing }
+                postLectureCandidate(slot, response, signature == null || signature.status == SignatureStatus.PENDING,
+                    version, zone, now, snapshot.settings, cadence)?.copy(
+                    actionRevision = actionRevision(saved, signature, slot.timing, version),
+                )
             }
         }
         val events = snapshot.events.filter { it.task != null || it.details.semesterId == null || it.details.semesterId == snapshot.agenda.semester?.id }
@@ -294,7 +364,7 @@ class ReminderEngine internal constructor(
 
     private companion object {
         const val RETENTION = 35 * 24 * 60 * 60 * 1000L
-        val outstanding = setOf("Pending", "Snoozed")
+        val outstanding = setOf("Pending", "Snoozed", "Partial")
     }
 }
 

@@ -3,6 +3,8 @@ package com.unimate.app.feature.reminder
 import androidx.room.Room
 import androidx.test.platform.app.InstrumentationRegistry
 import com.unimate.app.data.local.UniMateDatabase
+import com.unimate.app.data.local.SignatureStatus
+import com.unimate.app.domain.reminder.Reason
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.data.repository.ScheduleRepository
@@ -26,6 +28,78 @@ import org.junit.Test
 class ReminderDatabaseTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test fun combinedConfirmationRepeatsOnlyUnansweredAndRejectsStaleActions() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()
+        try {
+            val date = LocalDate.of(2030, 1, 7)
+            val zone = ZoneId.of("UTC")
+            val calendar = CalendarRepository(db)
+            val schedule = ScheduleRepository(db, calendar, Clock.fixed(Instant.parse("2030-01-07T08:00:00Z"), zone))
+            val rule = SessionRule(code = "CS1001", weekday = date.dayOfWeek.value, start = "09:00", end = "10:00")
+            val second = rule.copy(ruleId = "second", start = "10:00", end = "11:00")
+            val semester = schedule.activate(ScheduleDraft(name = "Combined fixture", start = date.toString(),
+                end = date.toString(), zone = "UTC", rules = listOf(rule, second)))
+            val platform = TestPlatform().apply { permitted = true }
+            val settings = NoticeSettings(before = false, morning = false, quiet = false)
+            fun engine(time: String) = ReminderEngine(db, schedule, calendar, NoticePreferences(context), platform,
+                Clock.fixed(Instant.parse("2030-01-07T$time:00Z"), zone), flowOf(settings))
+            val end = Instant.parse("2030-01-07T10:00:00Z").toEpochMilli()
+            engine("09:59").refresh(deliver = true)
+            assertEquals(end, platform.next)
+            assertTrue(platform.items.isEmpty())
+            val current = engine("10:00")
+            current.refresh(deliver = true)
+            current.refresh(deliver = true)
+            val first = platform.items.single()
+            val id = requireNotNull(first.lecture).id
+            fun revision(engine: ReminderEngine, key: String = first.key) =
+                engine.overview.value.queue.firstOrNull { it.key == key }?.actionRevision
+            assertTrue(first.combined)
+            assertEquals(Question.PastAvailability, first.question)
+            assertFalse(current.respondSignature(first.key, SignatureStatus.SIGNED, revision(current)))
+            assertFalse(current.respond(first.key, Reply.Yes, stamp = end, expectedRevision = first.actionRevision))
+            assertTrue(current.respond(first.key, Reply.Yes, expectedQuestion = Question.PastAvailability, expectedRevision = revision(current)))
+            assertFalse(current.respond(first.key, Reply.Yes, expectedQuestion = Question.PastAvailability, expectedRevision = revision(current)))
+            assertFalse(current.respond(first.key, Reply.Snooze, stamp = end, expectedRevision = first.actionRevision))
+            assertTrue(current.respond(first.key, Reply.No, expectedQuestion = Question.Actual, expectedRevision = revision(current)))
+            assertTrue(current.respond(first.key, Reply.Reason, reason = Reason.Sick, expectedQuestion = Question.ActualAbsence,
+                expectedRevision = revision(current)))
+            assertEquals("no", db.reminderDao().response(id)?.answers?.actual)
+            assertEquals(1, platform.items.size)
+            assertEquals(end + 30 * 60_000L, platform.next)
+            val repeat = engine("10:30")
+            repeat.refresh(deliver = true)
+            val remaining = platform.items.last()
+            assertEquals(first.key, remaining.key)
+            assertNull(remaining.question)
+            assertTrue(remaining.signaturePending)
+            val nextStamp = end + 30 * 60_000L
+            assertTrue(repeat.respond(remaining.key, Reply.Snooze, stamp = nextStamp, snoozeMinutes = 5, expectedRevision = remaining.actionRevision))
+            assertFalse(repeat.respond(remaining.key, Reply.Snooze, stamp = nextStamp, expectedRevision = remaining.actionRevision))
+            assertEquals(nextStamp + 5 * 60_000L, platform.next)
+            assertTrue(repeat.respondSignature(first.key, SignatureStatus.NOT_APPLICABLE, revision(repeat)))
+            assertFalse(repeat.respondSignature(first.key, SignatureStatus.SIGNED, remaining.actionRevision))
+            assertEquals("no", db.reminderDao().response(id)?.answers?.actual)
+            assertEquals("Completed", db.reminderDao().delivery(first.key)?.status)
+            assertTrue(repeat.overview.value.queue.none { it.key == first.key })
+
+            val afterSecond = engine("11:00")
+            afterSecond.refresh(deliver = true)
+            val cancellation = platform.items.last()
+            assertTrue(afterSecond.respond(cancellation.key, Reply.No, expectedQuestion = Question.PastAvailability,
+                expectedRevision = cancellation.actionRevision))
+            assertFalse(afterSecond.respondSignature(cancellation.key, SignatureStatus.SIGNED, revision(afterSecond, cancellation.key)))
+            assertNull(afterSecond.overview.value.queue.single { it.key == cancellation.key }.at)
+            assertTrue(afterSecond.respond(cancellation.key, Reply.Reason, reason = Reason.LecturerCancelled,
+                expectedQuestion = Question.Cancellation, expectedRevision = revision(afterSecond, cancellation.key)))
+            assertTrue(afterSecond.overview.value.queue.none { it.key == cancellation.key })
+            schedule.activate(schedule.draft(semester).copy(versionLabel = "Replacement timetable"))
+            afterSecond.refresh(deliver = false)
+            assertFalse(afterSecond.respondSignature(first.key, SignatureStatus.SIGNED, first.actionRevision))
+            assertFalse(afterSecond.respond(first.key, Reply.Yes, expectedQuestion = Question.PastAvailability))
+        } finally { db.close() }
+    }
 
     @Test fun restartAndDuplicateActionsKeepWorkflowAndDeliveryIdempotent() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()

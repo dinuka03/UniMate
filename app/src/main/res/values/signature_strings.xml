@@ -1,0 +1,20 @@
+<resources>
+    <string name="signature_lecture_held">Did this lecture take place?</string>
+    <string name="signature_confirm_lecture">Confirm lecture availability</string>
+    <string name="signature_confirm_both">Confirm attendance and signature</string>
+    <string name="signature_question">Did you sign the attendance register?</string>
+    <string name="signature_yes">Sign YES</string>
+    <string name="signature_no">Sign NO</string>
+    <string name="signature_signed">Signed</string>
+    <string name="signature_not_signed">Not signed</string>
+    <string name="signature_pending">Pending</string>
+    <string name="signature_not_applicable">Not Applicable</string>
+    <string name="signature_unavailable">Unavailable</string>
+    <string name="signature_status">Signature status</string>
+    <string name="signature_edit">Edit signature</string>
+    <string name="signature_reopen">Reopen signature confirmation</string>
+    <string name="signature_history">Signature history</string>
+    <string name="signature_recorded">Signature recorded</string>
+    <string name="signature_corrected">Signature corrected</string>
+    <string name="signature_confirmation_failed">The response could not be saved. Review the latest confirmation.</string>
+</resources>

@@ -23,6 +23,13 @@ class SignatureRepository(private val db: UniMateDatabase, private val schedule:
 
     fun history(occurrenceId: String) = dao.history(occurrenceId)
 
+    suspend fun record(semesterId: Long, occurrenceId: String, now: Long): SignatureRecord? = db.withTransaction {
+        val occurrence = schedule.currentOccurrences(semesterId, occurrenceId).singleOrNull()
+            ?: return@withTransaction null
+        val zone = db.scheduleDao().semester(semesterId)?.zone
+        occurrence.signatureRecord(zone, dao.latest(occurrenceId), attendance.response(occurrenceId), now)
+    }
+
     suspend fun records(now: Long, semesterId: Long? = null): List<SignatureRecord> = db.withTransaction {
         val semesters = schedule.semesters.first().associateBy { it.id }
         val latest = dao.latest().associateBy { it.occurrenceId }
@@ -40,12 +47,10 @@ class SignatureRepository(private val db: UniMateDatabase, private val schedule:
 
     suspend fun save(expected: SignatureRecord, status: SignatureStatus, now: Long, note: String = ""): Boolean =
         db.withTransaction {
-            val occurrence = schedule.currentOccurrences(expected.semesterId, expected.occurrenceId).singleOrNull()
+            val current = record(expected.semesterId, expected.occurrenceId, now)
                 ?: return@withTransaction false
-            val zone = db.scheduleDao().semester(expected.semesterId)?.zone
-            val current = occurrence.signatureRecord(zone, dao.latest(expected.occurrenceId),
-                attendance.response(expected.occurrenceId), now)
-                ?: return@withTransaction false
+            val response = attendance.response(expected.occurrenceId)
+            if (response?.timing != current.timing || response.answers.availability != "on") return@withTransaction false
             if (current != expected || current.status == status) return@withTransaction false
             dao.append(SignatureRevision(
                 occurrenceId = current.occurrenceId,
@@ -53,7 +58,7 @@ class SignatureRepository(private val db: UniMateDatabase, private val schedule:
                 timing = current.timing,
                 status = status,
                 correction = current.revisionId != null,
-                note = note,
+                note = note.trim().take(1000),
                 recordedAt = now,
             ))
             true

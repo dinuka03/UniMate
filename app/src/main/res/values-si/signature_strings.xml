@@ -1,0 +1,20 @@
+<resources>
+    <string name="signature_lecture_held">මෙම දේශනය පැවැත්වුණාද?</string>
+    <string name="signature_confirm_lecture">දේශනය පැවැත්වුණාදැයි තහවුරු කරන්න</string>
+    <string name="signature_confirm_both">පැමිණීම සහ අත්සන තහවුරු කරන්න</string>
+    <string name="signature_question">ඔබ පැමිණීමේ ලේඛනයට අත්සන් කළාද?</string>
+    <string name="signature_yes">ඔව්, අත්සන් කළා</string>
+    <string name="signature_no">නැහැ, අත්සන් කළේ නැහැ</string>
+    <string name="signature_signed">අත්සන් කර ඇත</string>
+    <string name="signature_not_signed">අත්සන් කර නැත</string>
+    <string name="signature_pending">තහවුරු කිරීමට ඇත</string>
+    <string name="signature_not_applicable">අදාළ නොවේ</string>
+    <string name="signature_unavailable">ලබා ගත නොහැක</string>
+    <string name="signature_status">අත්සනේ තත්ත්වය</string>
+    <string name="signature_edit">අත්සනේ තත්ත්වය සංස්කරණය කරන්න</string>
+    <string name="signature_reopen">අත්සන නැවත තහවුරු කිරීමට විවෘත කරන්න</string>
+    <string name="signature_history">අත්සන් ඉතිහාසය</string>
+    <string name="signature_recorded">අත්සනේ තත්ත්වය සටහන් කළා</string>
+    <string name="signature_corrected">අත්සනේ තත්ත්වය නිවැරදි කළා</string>
+    <string name="signature_confirmation_failed">පිළිතුර සුරැකිය නොහැකි විය. නවතම තහවුරු කිරීම පරීක්ෂා කරන්න.</string>
+</resources>

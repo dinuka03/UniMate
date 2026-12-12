@@ -99,10 +99,11 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
 
     private fun reply(candidate: Candidate, reply: Reply, stamp: Long): PendingIntent {
         val intent = Intent(context, ReminderReceiver::class.java).setAction(ReplyAction)
-            .setData(uri("response", candidate.key, reply.name, stamp.toString()))
+            .setData(uri("response", candidate.key, reply.name, stamp.toString(), candidate.actionRevision.orEmpty()))
             .putExtra(ReminderKey, candidate.key)
             .putExtra("reply", reply.name)
             .putExtra("stamp", stamp)
+            .putExtra("revision", candidate.actionRevision)
         return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
@@ -122,7 +123,7 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
         val language = context.localized(app?.languageOverride)
         makeChannels(language)
         val generic = language.getString(R.string.private_reminder)
-        val questionTitle = when (candidate.question) {
+        val questionTitle = if (candidate.combined) candidate.confirmationLabel else when (candidate.question) {
             Question.Availability, Question.PastAvailability -> R.string.lecture_happening
             Question.Intention -> R.string.lecture_will_attend
             Question.Actual -> R.string.lecture_did_attend
@@ -141,7 +142,7 @@ class AndroidReminders internal constructor(private val context: Context) : Remi
             .setCategory(NotificationCompat.CATEGORY_REMINDER).setVisibility(if (privateText) NotificationCompat.VISIBILITY_SECRET else NotificationCompat.VISIBILITY_PRIVATE)
         if (grouped) {
             builder.setGroup(Group).setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
-            val labels = when (candidate.question) {
+            val labels = if (candidate.combined) null else when (candidate.question) {
                 Question.Availability -> R.string.lecture_yes_on to R.string.lecture_no_off
                 Question.PastAvailability -> R.string.notification_yes_happened to R.string.notification_no_happened
                 Question.Intention -> R.string.lecture_yes_intent to R.string.lecture_no_intent
@@ -213,7 +214,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         val key = intent.getStringExtra(ReminderKey) ?: return@launch
                         val reply = Reply.entries.firstOrNull { it.name == intent.getStringExtra("reply") }
                         if (reply in setOf(Reply.Yes, Reply.No, Reply.Snooze)) {
-                            app.reminderEngine.respond(key, requireNotNull(reply), intent.getLongExtra("stamp", -1))
+                            app.reminderEngine.respond(key, requireNotNull(reply), intent.getLongExtra("stamp", -1),
+                                expectedRevision = intent.getStringExtra("revision"))
                         }
                     }
                     AlarmAction, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
