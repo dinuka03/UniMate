@@ -8,6 +8,7 @@ import com.unimate.app.data.repository.AttendanceRecord
 import com.unimate.app.data.repository.AttendanceRepository
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.ScheduleRepository
+import com.unimate.app.data.repository.SignatureRepository
 import com.unimate.app.domain.analytics.*
 import com.unimate.app.domain.calendar.CalendarEvent
 import com.unimate.app.domain.calendar.EventStatus
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 data class AnalyticsState(
@@ -38,6 +40,13 @@ data class AnalyticsState(
         .atZone(semesters.firstOrNull { it.id == semester }?.zone?.let(ZoneId::of) ?: ZoneId.systemDefault()).toLocalDate()
 }
 
+data class SignatureAnalyticsState(
+    val rows: List<SignatureReportRow> = emptyList(),
+    val targets: SignatureTargets = SignatureTargets(),
+    val loading: Boolean = true,
+    val failed: Boolean = false,
+)
+
 fun AttendanceRecord.reportRow(now: Long) = ReportRow(id, SubjectKey(slot.semesterId, slot.moduleId), slot.code,
     slot.title, day, slot.timing.substringBefore('/').toLong(), endAt, slot.kind, slot.mode, decision(now),
     eligibleFuture = live && semester?.archived != true)
@@ -47,6 +56,7 @@ class AnalyticsViewModel(
     schedule: ScheduleRepository,
     calendar: CalendarRepository,
     val preferences: AnalyticsPreferences,
+    signatures: SignatureRepository? = null,
 ) : ViewModel() {
     private val clock = flow {
         while (true) {
@@ -63,4 +73,13 @@ class AnalyticsViewModel(
         if (it is CancellationException) throw it
         emit(AnalyticsState(loading=false, failed=true))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AnalyticsState())
+
+    val signatures = if (signatures == null) flowOf(SignatureAnalyticsState(loading = false, failed = true)) else {
+        combine(signatures.reportChanges, clock) { _, now -> signatures.reportRows(now) }
+            .combine(preferences.signatureTargets) { rows, targets -> SignatureAnalyticsState(rows, targets, loading = false) }
+            .flowOn(Dispatchers.Default).catch {
+                if (it is CancellationException) throw it
+                emit(SignatureAnalyticsState(loading = false, failed = true))
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), SignatureAnalyticsState())
+    }
 }

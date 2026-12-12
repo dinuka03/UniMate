@@ -1,6 +1,7 @@
 package com.unimate.app.feature.reports
 
 import com.unimate.app.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,7 +51,7 @@ data class ReportReason(val cancellation: Boolean, val code: Reason?) {
 }
 
 data class ReportLink(val filter: ReportFilter, val reason: ReportReason? = null)
-private enum class ReportTab { Overview, Trends, Reasons }
+private enum class ReportTab { Overview, Trends, Reasons, Signatures }
 private enum class Period { Semester, Daily, Weekly, Monthly, Custom }
 private enum class Sorting { Module, Percentage, Absences, Risk }
 private data class ReportData(val summary: ReportSummary, val subjects: List<SubjectReport>, val points: List<TrendPoint>,
@@ -60,6 +61,7 @@ private data class ReportData(val summary: ReportSummary, val subjects: List<Sub
 fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (ReportLink) -> Unit,
     onCalculator: (Long?, SubjectKey?) -> Unit, onTargets: (Long?, SubjectKey?) -> Unit,
     setMonthly: (Boolean) -> Unit,
+    signatureModel: AnalyticsViewModel? = null,
 ) {
     var semesterPick by rememberSaveable(request?.semester) { mutableStateOf(request?.semester) }
     var allTerms by rememberSaveable(request?.semester) { mutableStateOf(false) }
@@ -75,6 +77,9 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
     var controls by rememberSaveable { mutableStateOf(false) }
     var order by rememberSaveable { mutableStateOf(Sorting.Module) }
     var cumulative by rememberSaveable { mutableStateOf(false) }
+    val showSignatures = tab == ReportTab.Signatures && signatureModel != null
+    val signatureState = if (showSignatures) signatureModel.signatures
+        .collectAsStateWithLifecycle(SignatureAnalyticsState()).value else null
 
     val term = if (allTerms) null else semesterPick ?: state.activeSemester
     val semester = state.semesters.find { it.id == term }
@@ -93,51 +98,69 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
     val subject = available.firstOrNull { it.subject.module == modulePick }?.subject
     val filter = ReportFilter(term, subject, dates.first, dates.second, kind, mode, status)
     var output by remember(filter, state.settings.preferMonthlyTrend) { mutableStateOf<ReportData?>(null) }
-    LaunchedEffect(state, filter) {
-        output = withContext(Dispatchers.Default) { calculateReport(state, filter) }
+    LaunchedEffect(state, filter, showSignatures) {
+        if (!showSignatures) output = withContext(Dispatchers.Default) { calculateReport(state, filter) }
     }
     LazyColumn(Modifier.fillMaxSize().testTag("reports:content"), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(16.dp)) {
         item {
-            SelectionPills(ReportTab.entries, tab, {tab=it}) { it.name }
+            SelectionPills(ReportTab.entries.filter { signatureModel != null || it != ReportTab.Signatures }, tab, {tab=it}) {
+                if (it == ReportTab.Signatures) stringResource(R.string.signature_analytics_tab) else it.name
+            }
             Panel {
-                SectionHeader(semester?.let { it.name + if (it.archived) " · Archived" else "" } ?: "All semesters")
-                SupportingText(listOfNotNull(period.name, subject?.let { available.firstOrNull { row -> row.subject == it }?.subjectLabel },
-                    dates.first?.toString(), dates.second?.takeUnless { it == dates.first }?.toString(), kind, mode,
-                    status?.name?.lowercase()).joinToString(" · "))
-                SecondaryButton(if (controls) "Hide report filters" else "Report filters", {controls=!controls})
+                val allSemesters = if (showSignatures) stringResource(R.string.signature_all_semesters) else "All semesters"
+                val archived = if (showSignatures) stringResource(R.string.signature_archived) else "Archived"
+                val periodName = if (showSignatures) stringResource(period.signatureLabel) else period.name
+                SectionHeader(semester?.let { it.name + if (it.archived) " · $archived" else "" } ?: allSemesters)
+                SupportingText(listOfNotNull(periodName, subject?.let { available.firstOrNull { row -> row.subject == it }?.subjectLabel },
+                    dates.first?.toString(), dates.second?.takeUnless { it == dates.first }?.toString(), kind.takeUnless { showSignatures },
+                    mode.takeUnless { showSignatures }, status?.name?.lowercase().takeUnless { showSignatures }).joinToString(" · "))
+                val filterLabel = if (showSignatures) stringResource(if (controls) R.string.signature_hide_filters else R.string.signature_filters)
+                    else if (controls) "Hide report filters" else "Report filters"
+                SecondaryButton(filterLabel, {controls=!controls})
                 if (controls) {
-                    CalendarChoice("Semester", listOf(null, 0L) + state.semesters.map { it.id },
+                    CalendarChoice(if (showSignatures) stringResource(R.string.semester_name) else "Semester", listOf(null, 0L) + state.semesters.map { it.id },
                         if (allTerms) 0L else semesterPick, { allTerms=it==0L; semesterPick=it?.takeUnless { id -> id == 0L }; modulePick=null }) { id ->
                         when (id) {
-                            null -> "Active semester"
-                            0L -> "All semesters"
-                            else -> state.semesters.find { it.id == id }?.let { it.name + if(it.archived) " · Archived" else "" }.orEmpty()
+                            null -> if (showSignatures) stringResource(R.string.settings_active_semester) else "Active semester"
+                            0L -> allSemesters
+                            else -> state.semesters.find { it.id == id }?.let { it.name + if(it.archived) " · $archived" else "" }.orEmpty()
                         }
                     }
-                    CalendarChoice("Subject", listOf(null) + available.map { it.subject.module }, modulePick, {modulePick=it}) { id ->
-                        available.firstOrNull { it.subject.module == id }?.subjectLabel ?: "All subjects"
+                    CalendarChoice(if (showSignatures) stringResource(R.string.release_ui_subject) else "Subject", listOf(null) + available.map { it.subject.module }, modulePick, {modulePick=it}) { id ->
+                        available.firstOrNull { it.subject.module == id }?.subjectLabel
+                            ?: if (showSignatures) stringResource(R.string.signature_all_modules) else "All subjects"
                     }
-                    SelectionPills(Period.entries, period, {period=it}) {it.name}
-                    if (period in setOf(Period.Daily,Period.Weekly,Period.Monthly)) DateField("Report date", day, {focusDay=it.toEpochDay()})
+                    SelectionPills(Period.entries, period, {period=it}) { if (showSignatures) stringResource(it.signatureLabel) else it.name }
+                    if (period in setOf(Period.Daily,Period.Weekly,Period.Monthly)) DateField(
+                        if (showSignatures) stringResource(R.string.signature_report_date) else "Report date", day, {focusDay=it.toEpochDay()})
                     if (period==Period.Custom) {
-                        DateField("From", dates.first, {customFrom=it.toEpochDay()})
-                        DateField("Through", dates.second, {customThrough=it.toEpochDay()})
+                        DateField(if (showSignatures) stringResource(R.string.signature_from) else "From", dates.first, {customFrom=it.toEpochDay()})
+                        DateField(if (showSignatures) stringResource(R.string.signature_through) else "Through", dates.second, {customThrough=it.toEpochDay()})
                     }
-                    CalendarChoice("Session type",listOf(null,"Lecture","Lab","Tutorial","Unknown"),kind,{kind=it}) {it ?: "All types"}
-                    CalendarChoice("Delivery mode",listOf(null,"Online","Physical","Unknown"),mode,{mode=it}) {it ?: "All modes"}
-                    CalendarChoice("Attendance status", listOf(null)+AttendanceStatus.entries, status, {status=it}) {
-                        it?.name?.lowercase()?.replaceFirstChar(Char::uppercase) ?: "All statuses"
+                    if (!showSignatures) {
+                        CalendarChoice("Session type",listOf(null,"Lecture","Lab","Tutorial","Unknown"),kind,{kind=it}) {it ?: "All types"}
+                        CalendarChoice("Delivery mode",listOf(null,"Online","Physical","Unknown"),mode,{mode=it}) {it ?: "All modes"}
+                        CalendarChoice("Attendance status", listOf(null)+AttendanceStatus.entries, status, {status=it}) {
+                            it?.name?.lowercase()?.replaceFirstChar(Char::uppercase) ?: "All statuses"
+                        }
                     }
                     SecondaryButton(stringResource(R.string.qa_reset_filters), {
                         allTerms=false; semesterPick=null; modulePick=null; period=Period.Semester
                         focusDay=null; customFrom=null; customThrough=null; kind=null; mode=null; status=null
                     })
                 }
-                if (!filter.valid) ErrorState("Choose an end date on or after the start date.")
-                SecondaryButton(stringResource(R.string.qa_open_matching_records), {onRecords(ReportLink(filter))}, enabled=filter.valid)
-                SecondaryButton(stringResource(R.string.qa_smart_attendance_calculator), {onCalculator(term,subject)})
-                SecondaryButton(stringResource(R.string.qa_attendance_targets_and_warnings), {onTargets(term,subject)})
+                if (!filter.valid) ErrorState(if (showSignatures) stringResource(R.string.release_ui_enter_a_valid_date_range)
+                    else "Choose an end date on or after the start date.")
+                if (!showSignatures) {
+                    SecondaryButton(stringResource(R.string.qa_open_matching_records), {onRecords(ReportLink(filter))}, enabled=filter.valid)
+                    SecondaryButton(stringResource(R.string.qa_smart_attendance_calculator), {onCalculator(term,subject)})
+                    SecondaryButton(stringResource(R.string.qa_attendance_targets_and_warnings), {onTargets(term,subject)})
+                }
             }
+        }
+        if (showSignatures) {
+            if (filter.valid) signatureAnalyticsItems(requireNotNull(signatureState), filter, signatureModel.preferences::saveSignatureTarget)
+            return@LazyColumn
         }
         val data = output
         if (state.failed) item { ErrorState("Could not read attendance reports.") }
@@ -235,8 +258,17 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                 item { ReasonChart("Actual absence reasons",data.summary.absenceReasons, false, filter,onRecords) }
                 item { ReasonChart("Lecture cancellation and closure reasons",data.summary.cancellationReasons, true, filter,onRecords) }
             }
+            ReportTab.Signatures -> Unit
         }
     }
+}
+
+private val Period.signatureLabel: Int get() = when (this) {
+    Period.Semester -> R.string.signature_full_semester
+    Period.Daily -> R.string.cal_repeat_daily
+    Period.Weekly -> R.string.cal_repeat_weekly
+    Period.Monthly -> R.string.cal_repeat_monthly
+    Period.Custom -> R.string.signature_custom_dates
 }
 
 @Composable

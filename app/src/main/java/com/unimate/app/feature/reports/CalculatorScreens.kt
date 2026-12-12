@@ -15,11 +15,11 @@ import com.unimate.app.ui.components.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-private fun basisPoints(value: String): Int? =
+internal fun basisPoints(value: String): Int? =
     if (!Regex("""\d{1,3}(?:\.\d{1,2})?""").matches(value)) null
     else value.toBigDecimal().movePointRight(2).toInt().takeIf { it in 1..10_000 }
 
-private fun targetInput(target: Int) = java.math.BigDecimal.valueOf(target.toLong(),2).stripTrailingZeros().toPlainString()
+internal fun targetInput(target: Int) = java.math.BigDecimal.valueOf(target.toLong(),2).stripTrailingZeros().toPlainString()
 
 @Composable
 fun SmartCalculator(state: AnalyticsState, initialTerm: Long?, initialSubject: SubjectKey?) {
@@ -100,14 +100,14 @@ fun SmartCalculator(state: AnalyticsState, initialTerm: Long?, initialSubject: S
 }
 
 @Composable
-private fun NumberField(label: String, value: String, update: (String) -> Unit) {
+internal fun NumberField(label: String, value: String, update: (String) -> Unit) {
     OutlinedTextField(value,{update(it.filter(Char::isDigit).take(6))},Modifier.fillMaxWidth(),
         label={Text(label)}, singleLine=true, keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(
             keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
 }
 
 @Composable
-private fun TargetField(value: String, update: (String) -> Unit) {
+internal fun TargetField(value: String, update: (String) -> Unit) {
     SelectionPills(listOf(7500,8000,8500,9000),basisPoints(value) ?: -1,{update(targetInput(it))}) {targetLabel(it)}
     OutlinedTextField(value, {update(it.filter { c -> c.isDigit() || c=='.' }.take(6))}, Modifier.fillMaxWidth(),
         label={Text(stringResource(R.string.qa_target_percentage))},singleLine=true,

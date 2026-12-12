@@ -5,6 +5,8 @@ import com.unimate.app.data.local.LectureResponse
 import com.unimate.app.data.local.SignatureRevision
 import com.unimate.app.data.local.SignatureStatus
 import com.unimate.app.data.local.UniMateDatabase
+import com.unimate.app.domain.analytics.SignatureReportRow
+import com.unimate.app.domain.analytics.SubjectKey
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
 
@@ -22,6 +24,36 @@ class SignatureRepository(private val db: UniMateDatabase, private val schedule:
     private val attendance = db.reminderDao()
 
     fun history(occurrenceId: String) = dao.history(occurrenceId)
+
+    internal val reportChanges = db.invalidationTracker.createFlow(
+        "semesters", "timetable_versions", "lecture_occurrences", "session_rules", "schedule_overrides",
+        "calendar_events", "lecture_responses", "signature_history",
+    )
+
+    internal suspend fun reportRows(now: Long): List<SignatureReportRow> = db.withTransaction {
+        val semesters = schedule.semesters.first().associateBy { it.id }
+        val responses = attendance.responses().associateBy { it.occurrenceId }
+        val signatures = dao.latest().associateBy { it.occurrenceId }
+        schedule.currentOccurrences(null).mapNotNull { occurrence ->
+            val row = occurrence.row
+            val semester = semesters[row.semesterId] ?: return@mapNotNull null
+            if (occurrence.cancelled) return@mapNotNull null
+            val slot = occurrence.attendanceSlot(semester.zone?.let(ZoneId::of) ?: ZoneId.systemDefault())
+            val response = responses[row.occurrenceId]?.takeIf { it.timing == slot.timing }
+            val availability = response?.answers?.availability
+            if (availability == "cancelled" || availability == "reason") return@mapNotNull null
+            val status = if (now < slot.timing.substringAfter('/').toLong()) {
+                if (semester.archived) return@mapNotNull null
+                null
+            } else {
+                if (availability != "on") return@mapNotNull null
+                signatures[row.occurrenceId]?.takeIf { it.versionId == row.versionId && it.timing == slot.timing }?.status
+                    ?: SignatureStatus.PENDING
+            }
+            val label = listOf(slot.code, slot.title).filter(String::isNotBlank).distinct().joinToString(" · ")
+            SignatureReportRow(SubjectKey(row.semesterId, row.moduleId), label, occurrence.day, status)
+        }
+    }
 
     suspend fun record(semesterId: Long, occurrenceId: String, now: Long): SignatureRecord? = db.withTransaction {
         val occurrence = schedule.currentOccurrences(semesterId, occurrenceId).singleOrNull()

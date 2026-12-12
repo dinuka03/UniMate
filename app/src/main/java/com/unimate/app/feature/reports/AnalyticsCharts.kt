@@ -75,7 +75,7 @@ fun CompositionChart(title: String, slices: List<ChartSlice>, onSlice: (Int) -> 
 }
 
 @Composable
-fun ComparisonBar(value: Double?, target: Int, color: Color) {
+fun ComparisonBar(value: Double?, target: Int, color: Color, description: String? = null) {
     if (value == null) {
         SupportingText("Attendance unavailable · Target ${targetLabel(target)}")
         return
@@ -83,7 +83,7 @@ fun ComparisonBar(value: Double?, target: Int, color: Color) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     val marker = MaterialTheme.colorScheme.onSurface
     val targetText = targetLabel(target)
-    Canvas(Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = "${percent(value)}, target $targetText" }) {
+    Canvas(Modifier.fillMaxWidth().height(12.dp).semantics { contentDescription = description ?: "${percent(value)}, target $targetText" }) {
         drawRect(track)
         drawRect(color, size = Size((size.width * value / 100).toFloat(), size.height))
         val x = (size.width * target / 10_000f).coerceIn(0f, size.width - 1f)

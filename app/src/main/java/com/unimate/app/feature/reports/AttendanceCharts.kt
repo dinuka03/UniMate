@@ -32,11 +32,11 @@ data class ChartValue(val label: String, val value: Int, val color: Color, val d
 enum class AttendanceChart { DONUT, BAR, LINE }
 
 @Composable
-fun ChartPanel(title: String, type: AttendanceChart, values: List<ChartValue>) {
+fun ChartPanel(title: String, type: AttendanceChart, values: List<ChartValue>, emptyText: String? = null) {
     Panel {
         SectionHeader(title)
         if (values.isEmpty() || (type == AttendanceChart.DONUT && values.none { it.value > 0 })) {
-            SupportingText(stringResource(R.string.reports_empty))
+            SupportingText(emptyText ?: stringResource(R.string.reports_empty))
         } else {
             val grid = MaterialTheme.colorScheme.outlineVariant
             Canvas(Modifier.fillMaxWidth().height(160.dp)) {

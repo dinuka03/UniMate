@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
     }
     private val analyticsViewModel by viewModels<AnalyticsViewModel> {
         viewModelFactory { initializer {
-            AnalyticsViewModel(app.attendanceRepository, app.scheduleRepository, app.calendarRepository, app.analyticsPreferences)
+            AnalyticsViewModel(app.attendanceRepository, app.scheduleRepository, app.calendarRepository,
+                app.analyticsPreferences, app.signatureRepository)
         } }
     }
     private val attendanceViewModel by viewModels<AttendanceViewModel> {

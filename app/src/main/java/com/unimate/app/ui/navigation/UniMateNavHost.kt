@@ -425,7 +425,7 @@ fun UniMateNavHost(
                         { monthly -> reportScope.launch {
                             try { analytics.preferences.edit { it.copy(preferMonthlyTrend=monthly) } }
                             catch (e: java.io.IOException) { android.util.Log.w("UniMateReports","Could not save trend preference",e) }
-                        } })
+                        } }, signatureModel = analytics)
                 }
             }
             screen(Destination.CALCULATOR) {

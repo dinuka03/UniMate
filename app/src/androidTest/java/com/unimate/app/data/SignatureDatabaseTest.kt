@@ -57,6 +57,7 @@ class SignatureDatabaseTest {
                 assertTrue(attendance.save(second.id, second.slot, null, answers, DecisionSource.InApp, now))
                 val eligible = signatures.records(now).associateBy { it.occurrenceId }
                 assertEquals(SignatureStatus.PENDING, eligible.getValue(second.id).status)
+                assertEquals(listOf(SignatureStatus.PENDING), signatures.reportRows(now).map { it.status })
                 assertTrue(signatures.history(second.id).first().isEmpty())
 
                 val pending = eligible.getValue(first.id)
@@ -72,6 +73,8 @@ class SignatureDatabaseTest {
                 assertFalse(signatures.save(pending, SignatureStatus.NOT_APPLICABLE, now + 2))
                 assertFalse(signatures.save(signed, SignatureStatus.SIGNED, now + 2))
                 assertTrue(signatures.save(signed, SignatureStatus.NOT_SIGNED, now + 3, "Correction fixture"))
+                assertEquals(listOf(SignatureStatus.NOT_SIGNED, SignatureStatus.PENDING),
+                    signatures.reportRows(now).sortedBy { it.day }.map { it.status })
                 assertEquals(answers, db.reminderDao().response(first.id)?.answers)
                 assertEquals(2, attendance.history(first.id).first().size)
                 first.id
@@ -125,6 +128,8 @@ class SignatureDatabaseTest {
             assertTrue(signatures.save(eligible.getValue(secondId), SignatureStatus.NOT_APPLICABLE, now))
             assertEquals(mapOf(SignatureStatus.SIGNED to 1, SignatureStatus.NOT_SIGNED to 0,
                 SignatureStatus.PENDING to 0, SignatureStatus.NOT_APPLICABLE to 1), signatures.statistics(now, semester))
+            assertEquals(listOf(SignatureStatus.SIGNED, SignatureStatus.NOT_APPLICABLE),
+                signatures.reportRows(now).sortedBy { it.day }.mapNotNull { it.status })
             val signed = signatures.records(now, semester).single { it.occurrenceId == firstId }
             val cancellation = LectureResponse(firstId, first.timing, Answers(availability = "cancelled"), now)
             db.reminderDao().saveResponse(cancellation)
@@ -141,6 +146,7 @@ class SignatureDatabaseTest {
             assertEquals(SignatureStatus.SIGNED, signatures.history(firstId).first().single().status)
             assertEquals(mapOf(SignatureStatus.SIGNED to 0, SignatureStatus.NOT_SIGNED to 0,
                 SignatureStatus.PENDING to 2, SignatureStatus.NOT_APPLICABLE to 0), signatures.statistics(now, semester))
+            assertEquals(listOf(SignatureStatus.PENDING, SignatureStatus.PENDING), signatures.reportRows(now).mapNotNull { it.status })
         }
     }
 }
