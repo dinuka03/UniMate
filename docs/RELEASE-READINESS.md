@@ -35,8 +35,9 @@ PASS applies to the evidence described in each row. Open device coverage is reco
 | Check | Status | Evidence or remaining coverage |
 | --- | --- | --- |
 | Application startup | PASS | The Phase 09 API 35 debug build had median cold and warm launch times of 5,578 ms and 1,967 ms with Gradle idle. Optimized release performance acceptance remains open. |
-| Timetable import | NOT VERIFIED | Private PDF parser output matched the acceptance counts. Full import, review and activation still need a device walkthrough. |
-| Semester management | PASS | API 35 Room fixtures covered revisions, archives and retained schedules. |
+| Timetable import | PASS | API 35 verified Android picker import, group review, semester activation and manual fallback with synthetic documents. [Task 09.2-C QA](QA-VERIFICATION.md#task-092-c-timetable-and-compatibility-acceptance) |
+| Semester management | PASS | API 35 fixtures covered alternating weeks, revisions, archives and retained schedules. After an edit, move and cancellation, the previous attendance record, signature history and signed report row matched their original values. |
+| Android version compatibility | PARTIAL | Only the API 35 emulator and image were available for Task 09.2-C. Other supported API levels still require device verification. |
 | Calendar | PASS | API 35 fixtures exercised event and catalog storage and navigation. |
 | Notifications | PARTIAL | API 35 delivered a scheduled lecture-end prompt 87 seconds late with exact alarms denied. With posting permission revoked, the next lecture could be answered in the Notification Center. Earlier QA covered exact Doze delivery and secret notifications. Physical-device coverage remains open. |
 | Repeat reminders | PARTIAL | API 35 delivered two inexact repeats about 3 minutes 30 seconds apart on a two-minute schedule. Ignoring the first prompt left both decisions unset. The signature-only answer preserved attendance. Representative-device timing remains open. |

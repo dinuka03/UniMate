@@ -1,5 +1,15 @@
 # Phase 09 QA verification
 
+## Task 09.2-C timetable and compatibility acceptance
+
+On 13 December 2026, 21 targeted JVM tests passed. The existing API 35 emulator passed six targeted Android tests in 48.148 seconds. The local log is `app/build/outputs/phase092c-qa/android.txt`. The Android tests used temporary synthetic documents and isolated Room databases.
+
+- Android’s document picker opened a two-group PDF. Excluding G2 during review and activating the semester produced five Wednesday G1 meetings from 08:00 to 10:00. After an invalid PDF, manual entry and activation produced four Monday meetings. The JVM tests also covered image-only, encrypted, malformed and oversized PDFs.
+- An anchored fortnightly rule produced three meetings two weeks apart. Changing the end time moved the reminder from 10:00 to 11:00. Moving the meeting to the next day updated Home, Calendar, Records and signature report data. The production reminder engine scheduled midnight rollover and then the new 14:00 end using a recording test platform.
+- Cancellation removed the meeting from Home, signature report data and the reminder queue. Calendar retained the cancellation note. The prior attendance record, signature history and signed report row matched their original values after the changes.
+
+Only API 35 was available. The debug, instrumentation and existing unsigned release APKs and feature ancestry passed the private PDF checks. Historical GitHub exposure remains open.
+
 ## Task 09.2-B notification, security and storage acceptance
 
 On 13 December 2026, testing continued from `f8eb6f7` on `feature/final-acceptance` with the existing disposable UniMate API 35 emulator. The notification walkthrough used two synthetic occurrences and a two-minute repeat interval.

@@ -8,6 +8,11 @@ import com.unimate.app.domain.reminder.Reason
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.data.repository.ScheduleRepository
+import com.unimate.app.data.repository.AttendanceRepository
+import com.unimate.app.data.repository.SignatureRepository
+import com.unimate.app.data.local.LectureResponse
+import com.unimate.app.domain.reminder.Answers
+import com.unimate.app.domain.timetable.Cycle
 import com.unimate.app.domain.reminder.Candidate
 import com.unimate.app.domain.reminder.NoticeSettings
 import com.unimate.app.domain.reminder.Question
@@ -28,6 +33,62 @@ import org.junit.Test
 class ReminderDatabaseTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
+
+    @Test fun revisionAndOverridesKeepRecordsReportsAndReminderTimesInSync() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()
+        try {
+            val zone = ZoneId.of("UTC")
+            val clock = Clock.fixed(Instant.parse("2030-01-21T08:00:00Z"), zone)
+            val day = LocalDate.now(clock)
+            val past = day.minusWeeks(2)
+            val calendar = CalendarRepository(db)
+            val schedule = ScheduleRepository(db, calendar, clock)
+            val signatures = SignatureRepository(db, schedule)
+            val records = AttendanceRepository(db, schedule)
+            val platform = TestPlatform().apply { permitted = true }
+            val engine = ReminderEngine(db, schedule, calendar, NoticePreferences(context), platform, clock,
+                flowOf(NoticeSettings(before = false, morning = false, quiet = false)))
+            val rule = SessionRule(code = "QA1234", weekday = day.dayOfWeek.value, start = "09:00", end = "10:00",
+                cycle = Cycle.Fortnightly, anchor = past.toString())
+            val semester = schedule.activate(ScheduleDraft(name = "QA revision", start = past.toString(),
+                end = day.plusWeeks(2).toString(), zone = "UTC", rules = listOf(rule)))
+            assertEquals(listOf(past, day, day.plusWeeks(2)), schedule.schedule(semester).first().map { it.day })
+            val old = signatures.records(clock.millis(), semester).single()
+            db.reminderDao().saveResponse(LectureResponse(old.occurrenceId, old.timing,
+                Answers(availability = "on", actual = "yes"), clock.millis()))
+            assertTrue(signatures.save(old, SignatureStatus.SIGNED, clock.millis()))
+            val original = records.records.first().single { it.day == past }
+            val history = signatures.history(old.occurrenceId).first()
+            val report = signatures.reportRows(clock.millis()).single { it.day == past }
+            engine.refresh()
+            assertEquals(day.atTime(10, 0).atZone(zone).toInstant().toEpochMilli(), platform.next)
+            schedule.activate(schedule.draft(semester).copy(rules = listOf(rule.copy(end = "11:00"))))
+            engine.refresh()
+            assertEquals(day.atTime(11, 0).atZone(zone).toInstant().toEpochMilli(), platform.next)
+            val item = schedule.schedule(semester).first().single { it.day == day }
+            val moved = day.plusDays(1)
+            schedule.override(item, moved, "13:00", "14:00", item.mode, false, "QA moved")
+            engine.refresh()
+            assertEquals(moved.atStartOfDay(zone).toInstant().toEpochMilli(), platform.next)
+            val nextDayEngine = ReminderEngine(db, schedule, calendar, NoticePreferences(context), platform,
+                Clock.fixed(moved.atTime(8, 0).atZone(zone).toInstant(), zone),
+                flowOf(NoticeSettings(before = false, morning = false, quiet = false)))
+            nextDayEngine.refresh()
+            assertEquals(moved.atTime(14, 0).atZone(zone).toInstant().toEpochMilli(), platform.next)
+            val id = item.row.occurrenceId
+            assertEquals(moved, records.records.first().single { it.id == id }.day)
+            assertTrue(signatures.reportRows(clock.millis()).any { it.day == moved })
+            schedule.override(item, moved, "13:00", "14:00", item.mode, true, "QA cancelled")
+            nextDayEngine.refresh()
+            assertEquals(moved.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(), platform.next)
+            assertFalse(nextDayEngine.overview.value.queue.any { it.lecture?.id == id })
+            assertFalse(signatures.reportRows(clock.millis()).any { it.day == moved })
+            assertEquals(original, records.records.first().single { it.day == past })
+            assertEquals(history, signatures.history(old.occurrenceId).first())
+            assertEquals(SignatureStatus.SIGNED, report.status)
+            assertEquals(report, signatures.reportRows(clock.millis()).single { it.day == past })
+        } finally { db.close() }
+    }
 
     @Test fun combinedConfirmationRepeatsOnlyUnansweredAndRejectsStaleActions() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()

@@ -22,6 +22,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -31,6 +32,12 @@ import com.unimate.app.R
 import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.AppPreferences
 import com.unimate.app.data.repository.CalendarRepository
+import com.unimate.app.data.repository.ScheduleRepository
+import com.unimate.app.domain.timetable.ScheduleDraft
+import com.unimate.app.domain.timetable.SessionRule
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import com.unimate.app.domain.ThemeMode
 import com.unimate.app.feature.calendar.CalendarViewModel
 import com.unimate.app.feature.home.HomeUiState
@@ -50,6 +57,29 @@ class UniMateNavigationTest {
 
     @After
     fun closeDatabase() = database.close()
+
+    @Test fun homeAndCalendarReflectMovedAndCancelledSession() {
+        val repository = ScheduleRepository(database, CalendarRepository(database))
+        val day = LocalDate.now().plusDays(1)
+        val rule = SessionRule(code = "QA1234", weekday = day.dayOfWeek.value, start = "09:00", end = "10:00")
+        val item = runBlocking {
+            val id = repository.activate(ScheduleDraft(name = "QA schedule", start = day.toString(),
+                end = day.plusDays(1).toString(), rules = listOf(rule)))
+            repository.schedule(id).first().single()
+        }
+        showApp()
+        compose.waitUntil(10000) { compose.onAllNodesWithText(rule.code).fetchSemanticsNodes().isNotEmpty() }
+        runBlocking { repository.override(item, day.plusDays(1), "13:00", "14:00", item.mode, false, "QA moved") }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("13:00–14:00").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("primary:CALENDAR").performClick()
+        node(R.string.cal_tab_events).performClick()
+        compose.onNodeWithTag("calendar:content").performScrollToNode(hasText("QA moved"))
+        runBlocking { repository.override(item, day.plusDays(1), "13:00", "14:00", item.mode, true, "QA cancelled") }
+        compose.waitUntil(10000) { compose.onAllNodesWithText("QA cancelled").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("primary:HOME").performClick()
+        node(R.string.home_today_lectures).assertExists()
+        compose.onNodeWithText(rule.code).assertDoesNotExist()
+    }
 
     @Test
     fun getStartedOpensImportAndBackOpensHome() {
