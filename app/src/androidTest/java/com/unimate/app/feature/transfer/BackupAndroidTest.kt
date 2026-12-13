@@ -1,6 +1,7 @@
 package com.unimate.app.feature.transfer
 
 import android.graphics.pdf.PdfRenderer
+import android.database.sqlite.SQLiteConstraintException
 import android.os.ParcelFileDescriptor
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -64,6 +65,42 @@ class BackupAndroidTest {
         assertTrue(signatures.save(requireNotNull(signatures.record(term, id, ended)), SignatureStatus.NOT_APPLICABLE, ended + 1, "Synthetic note"))
         schedule.archive(term, true)
         return term to id
+    }
+
+    @Test fun failedRecoveryWriteAndFailedReplacementPreserveExistingRecords() = runBlocking {
+        val existing = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()
+        val incoming = Room.inMemoryDatabaseBuilder(context, UniMateDatabase::class.java).build()
+        val recoveryDirectory = File(context.cacheDir, "restore-acceptance-${System.nanoTime()}")
+        val blockedLocation = File.createTempFile("recovery-location", ".tmp", context.cacheDir)
+        try {
+            val (_, occurrence) = signatureFixture(existing, CalendarRepository(existing))
+            val repository = BackupRepository(context, existing, recoveryDirectory)
+            val previous = readArchive(repository.backup(), null).second
+            val replacementName = "Synthetic incoming semester"
+            incoming.scheduleDao().insertSemester(SemesterEntity(name = replacementName))
+            val replacement = repository.validate(BackupRepository(context, incoming).backup(), null)
+
+            val blocked = BackupRepository(context, existing, blockedLocation)
+            assertTrue(runCatching { blocked.restore(replacement) }.exceptionOrNull() is IllegalStateException)
+            assertArrayEquals(previous, readArchive(repository.backup(), null).second)
+
+            existing.openHelper.writableDatabase.execSQL(
+                """CREATE TRIGGER fail_replacement BEFORE INSERT ON semesters
+                    WHEN NEW.name = '$replacementName'
+                    BEGIN SELECT RAISE(ABORT, 'synthetic replacement failure'); END""",
+            )
+            assertTrue(runCatching { repository.restore(replacement) }.exceptionOrNull() is SQLiteConstraintException)
+            assertArrayEquals(previous, readArchive(repository.backup(), null).second)
+            assertEquals("no", existing.reminderDao().response(occurrence)?.answers?.actual)
+            assertFalse(File(recoveryDirectory, "restore-pending").exists())
+            val recovery = recoveryDirectory.listFiles().orEmpty().single { it.name.endsWith(".unimatebackup") }
+            assertArrayEquals(previous, readArchive(recovery.readBytes(), null).second)
+        } finally {
+            existing.close()
+            incoming.close()
+            recoveryDirectory.deleteRecursively()
+            blockedLocation.delete()
+        }
     }
 
     @Test fun encryptedRoundTripPreservesArchivedSemesterCalendarIdsAndCorrections() = runBlocking {

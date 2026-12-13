@@ -1,5 +1,21 @@
 # Phase 09 QA verification
 
+## Task 09.2-B notification, security and storage acceptance
+
+On 13 December 2026, testing continued from `f8eb6f7` on `feature/final-acceptance` with the existing disposable UniMate API 35 emulator. The notification walkthrough used two synthetic occurrences and a two-minute repeat interval.
+
+Android registered a nonzero-window wakeup with exact-alarm access denied. The lecture ended at 09:17:00 and its confirmation posted at 09:18:27. The first repeat posted at 09:21:57, about 3 minutes 30 seconds after the initial post. At that point the synthetic occurrence still had zero attendance responses and zero signature decisions. After attendance was confirmed, the second repeat posted at 09:25:27 with only the signature question. **Sign NO** completed the reminder after three deliveries and preserved the attended result.
+
+With Android notification permission revoked before the 09:26 occurrence ended, it appeared in UniMate's Notification Center. The in-app availability answer saved successfully. The visit found zero system posts or delivery attempts for that occurrence.
+
+Android Settings enrolled one synthetic fingerprint. The original build displayed an authentication-failure warning when the fingerprint prompt was cancelled. The fix leaves the app locked and keeps cancellation distinct from an authentication failure. The rebuilt debug APK returned to the locked screen cleanly, accepted the App PIN, and then unlocked using the enrolled fingerprint on a fresh prompt. Android's fingerprint service recorded one successful authentication.
+
+With a temporary file occupying the app's private export directory path, sharing a backup and sharing a PDF report each displayed its storage error and stayed in UniMate. This exercised both share flows without consuming the emulator's storage.
+
+Three targeted Android tests passed on the rebuilt APK. Android's proxy file descriptor returned `ENOSPC` through the document-save path. A separate shell recipient read a granted synthetic FileProvider export, then Android denied further reads after the grant was revoked. The restore fixture blocked the recovery destination and injected a SQLite replacement failure against an otherwise validated backup. Both failures preserved the previous snapshot, including attendance and signature history. The replacement failure retained a verified recovery copy and cleared the rollback journal.
+
+The debug and instrumentation APKs and the feature ancestry passed the private PDF checks. Physical-device alarm timing, face and older Android authentication, whole-device storage exhaustion and broader document-provider coverage remain open. Raw evidence is under `app/build/outputs/phase092b-qa/`.
+
 ## Phase 09.1-E final regression
 
 On 12 December 2026, regression continued from `136829d` on `feature/signature-tracking` using the existing `UniMatePhase09Api35` Android 15 emulator, JDK 21, Gradle 8.10.2 and Android build tools 35. The manual notification walkthrough used two synthetic lecture occurrences and a two-minute repeat interval.

@@ -2,7 +2,7 @@
 
 Phase 09 and 09.1 cover verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
 
-- [x] Phase 08, Phase 09 and approved Phase 09.1 commit `b7b6092` integrated into `develop`. Task 09.2-A is on `feature/final-acceptance`.
+- [x] Phase 08, Phase 09 and approved Phase 09.1 commit `b7b6092` integrated into `develop`. Task 09.2 acceptance runs on `feature/final-acceptance`.
 - [x] The original timetable is local, untracked and ignored. Its blob is absent from the Phase 09.1 branch ancestry.
 - [ ] Verify remediation of the historical GitHub exposure, including relevant commit and cached access, forks, clones and local history. The live productivity branch now points to the audited clean tip. [Earlier privacy audit and remediation plan](PRIVACY-AUDIT.md)
 - [x] Run all six Gradle tasks on the Phase 09.1 completion build and record exact APK sizes. [Phase 09.1-E QA verification](QA-VERIFICATION.md#phase-091-e-final-regression)
@@ -14,12 +14,15 @@ Phase 09 and 09.1 cover verification of the unsigned release candidate. Permanen
 - [ ] Complete broader form-factor, TalkBack speech and whole-app contrast acceptance.
 - [x] Verify permission denial, immediate post after grant, exact and fallback alarm registration, and scheduled exact delivery during API 35 Doze.
 - [x] Verify AVD time-zone reconciliation, exact alarm access revocation, alarm re-registration after reboot, and recovery after force-stop and relaunch.
-- [ ] Verify timed inexact delivery and repeat timing on representative devices. Confirm ignored questions preserve attendance through the system notification flow.
+- [x] Verify timed inexact delivery, ignored and signature-only repeats, and in-app confirmation with Android notifications denied on API 35. [Task 09.2-B QA](QA-VERIFICATION.md#task-092-b-notification-security-and-storage-acceptance)
+- [ ] Measure inexact delivery and repeat timing on representative physical devices.
 - [x] Verify four bound widgets, including duplicate Next Lecture instances, privacy rendering, and binding recovery after an API 35 reboot.
 - [ ] Complete widget sizing and lifecycle coverage on representative launchers.
 - [x] Save and reopen a disposable backup through the API 35 document picker and verify the share chooser opens.
 - [x] Verify PDF sharing and CSV save and sharing through Android on API 35.
-- [ ] Complete biometric enrollment and authentication, constrained-storage and revoked-grant scenarios, and verify sharing on supported device versions.
+- [x] Verify fingerprint enrollment and unlock, prompt cancellation, and App PIN fallback on API 35.
+- [x] Verify simulated no-space writes, actual export grant revocation, failed backup/report sharing and restore rollback on API 35.
+- [ ] Verify biometric behavior, whole-device low storage and third-party document-provider grants on representative devices and Android versions.
 - [ ] Review remaining published advisories and lint findings before distribution.
 - [ ] Measure and verify the permanently signed artifact in Phase 10 against the 15,000,000-byte release target.
 
@@ -35,8 +38,8 @@ PASS applies to the evidence described in each row. Open device coverage is reco
 | Timetable import | NOT VERIFIED | Private PDF parser output matched the acceptance counts. Full import, review and activation still need a device walkthrough. |
 | Semester management | PASS | API 35 Room fixtures covered revisions, archives and retained schedules. |
 | Calendar | PASS | API 35 fixtures exercised event and catalog storage and navigation. |
-| Notifications | PARTIAL | Phase 09 verified permission handling, inexact registration and exact delivery during API 35 Doze. Phase 09.1 verified actual lecture-end delivery, notification deep links and secret Sinhala notification text. Timed fallback delivery remains open. |
-| Repeat reminders | PARTIAL | API 35 delivered a signature-only repeat on a two-minute schedule after attendance was recorded. A separate cancellation completed after one delivery. Engine fixtures verified stale-action rejection. Representative-device timing and ignored system notifications remain open. |
+| Notifications | PARTIAL | API 35 delivered a scheduled lecture-end prompt 87 seconds late with exact alarms denied. With posting permission revoked, the next lecture could be answered in the Notification Center. Earlier QA covered exact Doze delivery and secret notifications. Physical-device coverage remains open. |
+| Repeat reminders | PARTIAL | API 35 delivered two inexact repeats about 3 minutes 30 seconds apart on a two-minute schedule. Ignoring the first prompt left both decisions unset. The signature-only answer preserved attendance. Representative-device timing remains open. |
 | Reboot recovery | PASS | Four widget bindings survived an API 35 reboot. After launcher initialization Android reported the next inexact alarm before manual app launch. Representative-device delivery remains open. |
 | Attendance workflow | PASS | API 35 fixtures verified explicit responses, stale actions and authoritative outcomes. |
 | Attendance corrections | PASS | API 35 fixtures preserved correction history and refreshed analytics. |
@@ -47,10 +50,11 @@ PASS applies to the evidence described in each row. Open device coverage is reco
 | Widgets | PARTIAL | API 35 verified four bindings, privacy, refresh control, reboot recovery, and Attendance Overview resizing and navigation. Broader launcher and size coverage remain open. |
 | Academic Planner | PASS | API 35 fixture verified edits keep a single Calendar entry and completion can be reopened. Complete UI walkthrough remains open. |
 | Offline Assistant | PASS | Local query fixtures and an API 35 Compose test covered supported answers, empty data and chat clearing. |
-| Backup and restore | PASS | API 35 isolated round trip and interrupted restore journal recovery passed. Android's picker saved and reopened a disposable backup and UniMate validated it. Low-space and revoked-access cases remain open. |
+| Backup and restore | PASS | API 35 covered picker round trip, interrupted journal recovery, simulated `ENOSPC`, blocked recovery writes and injected replacement rollback. Rollback preserved the existing attendance and signature history. |
+| Transfer failures and file grants | PASS | API 35 displayed errors for backup and PDF shares with an unavailable destination. Android denied reads after revocation of a synthetic export grant. Whole-device low storage and broader provider coverage remain open. |
 | Backup encryption and compatibility | PASS | API 35 encrypted round-trip and authentication fixtures preserved signatures and corrections. Legacy backups and recovery journals restored without inferred signatures. |
 | App PIN protection | PASS | API 35 verified immediate relock, wrong and correct PIN entry, secure window, and notification deep-link gating. JVM fixtures cover cooldown boundaries. Longer timeouts and other device versions remain open. |
-| Biometric authentication | PARTIAL | API 35 verified device-credential unlock and cancellation. Biometric enrollment and fingerprint authentication remain open. |
+| Biometric authentication | PARTIAL | API 35 verified fingerprint enrollment and unlock. Cancellation kept the app locked and the App PIN then unlocked it. Earlier QA exercised device credentials. Face and older Android coverage remain open. |
 | PDF export | PASS | Android generated and rendered native fixtures, including signature reports. Phase 09 opened the Android share chooser from the Sinhala export screen. |
 | CSV export | PASS | Native fixtures preserved Unicode, signature filters, counts and optional notes. JVM coverage includes formula protection. Phase 09 saved a disposable CSV to Downloads and opened its share chooser. |
 | Sinhala localization | PARTIAL | Task 09.2-A localized remaining inventoried screen labels, dates, reason choices and reminder text. API 35 covered the compact portrait and landscape navigation. Parser diagnostics, platform UI and broader device coverage remain open. |

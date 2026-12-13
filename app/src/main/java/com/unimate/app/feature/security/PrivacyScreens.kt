@@ -83,6 +83,8 @@ fun LockScreen(lock: AppLock, unlock: () -> Unit) {
                 builder.build().authenticate(request, context.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlock() }
                     override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        if (errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED ||
+                            errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) return
                         if (Build.VERSION.SDK_INT in 28..29 && errorCode in setOf(1, 11, 12)) deviceCredential()
                         else error = true
                     }
