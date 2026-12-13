@@ -1,11 +1,12 @@
 # UniMate release readiness
 
-Phase 09 and 09.1 cover verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
+Phases 09 through 09.2 cover verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
 
 - [x] Phase 08, Phase 09 and approved Phase 09.1 commit `b7b6092` integrated into `develop`. Task 09.2 acceptance runs on `feature/final-acceptance`.
-- [x] The original timetable is local, untracked and ignored. Its blob is absent from the Phase 09.1 branch ancestry.
+- [x] The original timetable is local, untracked and ignored. Its blob is absent from the outgoing `feature/final-acceptance` ancestry.
 - [ ] Verify remediation of the historical GitHub exposure, including relevant commit and cached access, forks, clones and local history. The live productivity branch now points to the audited clean tip. [Earlier privacy audit and remediation plan](PRIVACY-AUDIT.md)
 - [x] Run all six Gradle tasks on the Phase 09.1 completion build and record exact APK sizes. [Phase 09.1-E QA verification](QA-VERIFICATION.md#phase-091-e-final-regression)
+- [x] Pass all six Task 09.2-D regression checks with 93 JVM tests, 48 offline API 35 tests, zero lint errors and 20 lint warnings. [Task 09.2-D QA](QA-VERIFICATION.md#task-092-d-final-regression-and-release-readiness)
 - [x] Scan the debug, unsigned release and instrumentation APKs for private or sensitive files.
 - [x] Record cold and warm startup on the API 35 debug build while Gradle is idle.
 - [ ] Investigate variable debug startup and benchmark the optimized release on a representative device.
@@ -22,15 +23,17 @@ Phase 09 and 09.1 cover verification of the unsigned release candidate. Permanen
 - [x] Verify PDF sharing and CSV save and sharing through Android on API 35.
 - [x] Verify fingerprint enrollment and unlock, prompt cancellation, and App PIN fallback on API 35.
 - [x] Verify simulated no-space writes, actual export grant revocation, failed backup/report sharing and restore rollback on API 35.
+- [x] Verify timetable import, group review, semester activation, manual fallback, timetable edits and history preservation on API 35. [Task 09.2-C QA](QA-VERIFICATION.md#task-092-c-timetable-and-compatibility-acceptance)
+- [ ] Exercise the full workflow on other supported Android versions and representative physical devices.
 - [ ] Verify biometric behavior, whole-device low storage and third-party document-provider grants on representative devices and Android versions.
 - [ ] Review remaining published advisories and lint findings before distribution.
 - [ ] Measure and verify the permanently signed artifact in Phase 10 against the 15,000,000-byte release target.
 
-Phase 08 and Phase 09 release acceptance remains open. The matrix retains outstanding device and workflow coverage alongside the Phase 09.1 evidence.
+Phase 08 and Phase 09 release acceptance remains open. The matrix includes results from Tasks 09.2-A through 09.2-D and tracks the outstanding device and workflow coverage.
 
 ## Acceptance matrix
 
-PASS applies to the evidence described in each row. Open device coverage is recorded separately so fixture tests do not stand in for launcher, system or physical-device behavior.
+PASS means the named requirement was demonstrated within the stated scope. FAIL records an observed unmet requirement. PARTIAL records a mix of verified and unverified coverage. NOT VERIFIED and OPEN identify missing evidence or an unresolved release gate. The final regression has zero failed checks. The QA report records the initial lint failures and connected test timeouts.
 
 | Check | Status | Evidence or remaining coverage |
 | --- | --- | --- |
@@ -63,8 +66,8 @@ PASS applies to the evidence described in each row. Open device coverage is reco
 | Dark mode | PASS | API 35 Compose navigation test kept Settings usable after changing appearance. |
 | Accessibility | PARTIAL | Task 09.2-A verified six labeled navigation controls in compact portrait and landscape at 100% and 130%, grouped checkbox and switch labels, measured sampled contrast, and observed TalkBack navigation and focus on the Sinhala Reports heading. Broader form factors, spoken announcements and full contrast coverage remain open. |
 | Database migrations | PASS | API 35 migrated populated historical Room schemas 1–6 to schema 7. Existing records survived without inferred signatures. |
-| Offline operation | NOT VERIFIED | Debug startup was observed with mobile data and Wi-Fi disabled. Full offline workflows remain open. |
-| APK size | PASS | The Phase 09.1 optimized unsigned release is 2,471,800 bytes against a 15,000,000-byte target. |
+| Offline operation | PASS | All 48 connected tests passed with airplane mode enabled, Wi-Fi disabled and no default network on API 35. Broader manual offline walkthroughs remain unverified. |
+| APK size | PASS | The Phase 09.2-D optimized unsigned release is 2,649,880 bytes against a 15,000,000-byte target. Size of the permanently signed artifact remains unverified. |
 | Manifest permissions | PASS | Source components and packaged app permissions reviewed. |
 | Private data exclusion | PASS | Original PDF remains ignored and local. Final APK inspection found no matching file or suspect entries. |
 | Remote Git history privacy | OPEN | The earlier exposed branch now advertises a clean tip. Historical GitHub access, cached copies, forks and clones still require verification. |

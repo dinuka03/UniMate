@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.unimate.app.R
@@ -58,6 +59,8 @@ internal suspend fun shareDocument(context: Context, name: String, type: String,
 @Composable
 fun BackupScreen(app: UniMateApplication) {
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val dateTime = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, locale)
     val scope = rememberCoroutineScope()
     val repo = app.backups
     val prefs by app.userPreferences.data.collectAsStateWithLifecycle(null)
@@ -114,7 +117,6 @@ fun BackupScreen(app: UniMateApplication) {
         Panel {
             Text(stringResource(R.string.create_backup), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.signature_backup_content))
-            val dateTime = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, context.resources.configuration.locales[0])
             val lastBackup = prefs?.get(repo.lastSuccess)?.let { dateTime.format(Date(it)) } ?: stringResource(R.string.ui_none)
             Text(stringResource(R.string.backup_last_success, lastBackup))
             Text(stringResource(R.string.backup_encryption_guidance))
@@ -184,8 +186,7 @@ fun BackupScreen(app: UniMateApplication) {
                 } }) { Text(stringResource(R.string.validate_backup)) }
             }
             validated?.let { result ->
-                val locale = context.resources.configuration.locales[0]
-                val created = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, locale).format(Date(result.created))
+                val created = dateTime.format(Date(result.created))
                 Text(stringResource(R.string.backup_created, created))
                 result.counts.forEach { (name, count) ->
                     Text(if (name == SignatureHistoryTable) stringResource(R.string.signature_backup_counts, current[name] ?: 0, count)

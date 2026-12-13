@@ -1,5 +1,40 @@
 # Phase 09 QA verification
 
+## Task 09.2-D final regression and release readiness
+
+Verification started from `7aff7f8` on `feature/final-acceptance` using the installed SDK, cached Gradle dependencies and the existing UniMate API 35 emulator. Tasks 09.2-A through 09.2-C supply the earlier manual acceptance evidence.
+
+The first run failed `lintDebug` on two `LocalContextConfigurationRead` errors in the backup screen. Both the last successful backup timestamp and the restored backup preview now use the app’s locale from Compose’s `LocalConfiguration`. The rerun keeps the existing test suite intact.
+
+The 20 lint warnings comprise six dependency version notices, 13 plural-resource candidates and one redundant API-level resource qualifier. The release build also reports a Kotlin warning about an always-true condition in the signature record panel. These findings remain for review before distribution.
+
+The first connected run passed 46 of 48 tests. A Pixel Launcher “isn’t responding” dialog covered the document picker, and both timetable import tests timed out waiting for it. Both passed after the launcher restarted and release optimization finished. That run passed 47 of 48 tests. The attendance-correction test timed out while the report showed its initial loading indicator.
+
+| Gradle task | Final result |
+| --- | --- |
+| `assembleDebug` | PASS |
+| `testDebugUnitTest` | PASS. 93 tests, zero failures or skips. |
+| `lintDebug` | PASS. Zero errors and 20 warnings. |
+| `assembleRelease` | PASS |
+| `assembleDebugAndroidTest` | PASS |
+| `connectedDebugAndroidTest` | PASS. All 48 tests passed on the final rerun with zero failures or skips, including the attendance-correction and timetable import tests. |
+
+The connected suite ran in airplane mode with Wi-Fi off and no Android default network. It covered timetable picker import and activation, rescheduling and cancellation, attendance corrections, signature reporting, reminder logic, language selection, storage grants and failures, encrypted backup and rollback, and native PDF and CSV exports. The earlier acceptance runs cover timed Android notifications, biometric prompts and manual workflows. The offline result applies to the exercised API 35 workflows.
+
+Logs and network checks are under `app/build/outputs/phase092d-qa/`. JUnit XML is under `app/build/test-results/testDebugUnitTest/` and `app/build/outputs/androidTest-results/connected/debug/`.
+
+### APK and privacy checks
+
+| APK under `app/build/outputs/apk/` | Exact bytes |
+| --- | ---: |
+| `debug/app-debug.apk` | 13,976,162 |
+| `release/app-release-unsigned.apk` | 2,649,880 |
+| `androidTest/debug/app-debug-androidTest.apk` | 1,337,168 |
+
+R8 optimization and resource shrinking produced an unsigned release APK 12,350,120 bytes below the 15,000,000-byte limit. The release manifest omits the Internet permission. All three APKs passed the PDF entry-name, header and size/SHA-256 scans. The original PDF remains ignored and untracked, and the full outgoing branch ancestry excludes its blob.
+
+Historical GitHub PDF exposure remains open, including cached and commit access, pull-request references, forks, clones and local history. Outstanding device coverage includes other supported API levels, physical alarm timing, launcher and widget behavior, biometrics, constrained storage and document providers, accessibility and optimized release performance. [Release-readiness checklist](RELEASE-READINESS.md)
+
 ## Task 09.2-C timetable and compatibility acceptance
 
 On 13 December 2026, 21 targeted JVM tests passed. The existing API 35 emulator passed six targeted Android tests in 48.148 seconds. The local log is `app/build/outputs/phase092c-qa/android.txt`. The Android tests used temporary synthetic documents and isolated Room databases.
