@@ -17,6 +17,7 @@ UniMate is an offline-first Android companion for students who want to organize 
 | 09.1. Attendance signature tracking | Combine lecture-end confirmation while recording attendance and signature decisions independently. Add signature history, statistics, a personal target calculator, localized UI and signature-aware data transfer. | Implementation complete on `feature/signature-tracking`. See the [final regression](QA-VERIFICATION.md#phase-091-e-final-regression) and [open release gates](RELEASE-READINESS.md). |
 | 09.2. Final acceptance and regression | Verify localization, notifications, security, storage, timetable compatibility and the integrated unsigned candidate. | API 35 evidence is recorded on `feature/final-acceptance`. Historical PDF exposure and representative-device acceptance remain open. [QA verification](QA-VERIFICATION.md#task-092-d-final-regression-and-release-readiness) · [Release-readiness checklist](RELEASE-READINESS.md) |
 | 10. Final distribution | Permanent signing and distribution verification. | Verify signed artifacts and the release APK size target before publishing. |
+| 11. Compact UI redesign | Update the shared design system and redesign Home, Timetable, Calendar, Records, Reports, and the remaining workflows. | Phase 11-D.1 prepares the unsigned personal-use v1.0.0 update. Owner signing and the same-signer upgrade check remain open. [Regression](QA-VERIFICATION.md#phase-11-d1-final-regression-and-v100-update) · [Signing runbook](RELEASE-SIGNING.md) |
 
 ## Phase 07 integration
 

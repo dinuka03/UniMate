@@ -10,6 +10,7 @@ local.properties
 .cxx/
 captures/
 *.apk
+*.idsig
 *.aab
 *.hprof
 

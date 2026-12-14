@@ -1,5 +1,36 @@
 # Phase 09 QA verification
 
+## Phase 11-D.1 final regression and v1.0.0 update
+
+The candidate continues from `30af961` and uses version `1.0.0` with version code 11, package `com.unimate.app`, and Room schema 7. The connected run targets the disposable Phase 11 API 35 emulator with airplane mode on, Wi-Fi disabled, and no default network.
+
+The `Schedule.kt` review found that Phase 11-C extracted the existing duplicate-session check for use by the review UI. It still compares included rules using the same normalized module code and ignores rule IDs. Validation order, date generation, and recurrence behavior are the same. The timetable fixtures exercise parsing, duplicate rejection, selected alternating-week anchors, group selection and activation.
+
+The Phase 11-A through 11-C light and dark captures and the compact Sinhala checks are in the local `app/build/outputs/phase11a/`, `phase11b/`, and `phase11c/` evidence directories. The integrated regression checks the same production routes and data workflows. Physical-device acceptance, TalkBack speech, and same-signer update testing remain open.
+
+Lint reports zero errors and 29 warnings. The warnings include six dependency-update notices, 13 plural-resource candidates, one redundant SDK qualifier, eight unused resources and one typography suggestion. There are four additional state-boxing informational findings. The Kotlin compiler retains the earlier always-true-condition warning in `SignatureRecordPanel.kt`.
+
+The initial connected run passed 59 of 60 tests. The light-mode Calendar, Records and Reports test reached the signature status, then lost the clickable Records row after taking a screenshot. The second run passed 58 of 60 tests. The light-mode test passed, but the dark-mode case missed the attendance badge and the attendance-correction report timed out loading its initial summary. The Records test now locates the clickable row by both attendance and signature status, then reacquires it after the screenshot and verifies it is displayed before tapping. The production UI was unchanged.
+
+| Gradle task | Result |
+| --- | --- |
+| `assembleDebug` | PASS |
+| `testDebugUnitTest` | PASS, 94 tests and zero failures or skips |
+| `lintDebug` | PASS, zero errors and 29 warnings |
+| `assembleRelease` | PASS, R8 and resource shrinking completed |
+| `assembleDebugAndroidTest` | PASS |
+| `connectedDebugAndroidTest` | All 60 tests passed across the full runs and the successful three-test targeted retry. A single 60/60 run was unverified. |
+
+The API 35 coverage includes six-destination compact navigation, 130% Sinhala layouts and Settings search, light and dark redesigned routes, import and validation navigation, independent lecture decisions, report calculations, reminder state and widget paths, migrations from schemas 1–6, encrypted and legacy backups, restore rollback and exports. Earlier QA supplies system biometric and PIN evidence. The run logs, first and second connected XML reports, and privacy scan are local under `app/build/outputs/phase11d1/`.
+
+| APK | Exact size |
+| --- | ---: |
+| Debug | 13,510,531 bytes |
+| Debug instrumentation | 1,469,149 bytes |
+| Optimized unsigned v1.0.0 | 2,674,884 bytes |
+
+The optimized APK is below 15,000,000 bytes. Its SHA-256 is `E9920E85E7B904CD9EF21C9FB716B204CE0BDD7DF4EC574ACE9B3C3B7E45E40F`. The release passed 16 KiB page alignment and manifest checks for code 11, version 1.0.0, package `com.unimate.app`, minimum API 26, target API 35 and absence of Internet and network-state permissions. All three APKs passed entry-name, PDF header and known private-PDF digest checks. Git index and ancestry scans passed. The signed v0.9.0 APK still matches its recorded SHA-256. The owner will sign separately to `release/1.0.0/UniMate.apk`. [Signing runbook](RELEASE-SIGNING.md#sign-and-verify-after-approval)
+
 ## Task 10-A.3 signed APK smoke test
 
 On 14 December 2026 the owner-signed `release/UniMate.apk` installed on the existing API 35 emulator. The APK measured 2,672,371 bytes. Its file SHA-256 was `F58861F8B5E2A98F1B43A3780701945CB54C80B45A284578EC7EFC2ADBD8A5AE`.

@@ -42,6 +42,18 @@ class ScheduleTest {
         assertNotNull(rule.copy(end="18:00").problem())
         assertNotNull(rule.copy(start="25:00").problem())
     }
+    @Test fun duplicateReviewMatchesActivationValidation() {
+        val duplicate = rule.copy(ruleId = "second", code = " cs1001 ")
+        val excluded = rule.copy(ruleId = "excluded", included = false)
+        val separateGroup = rule.copy(ruleId = "group", groupName = "G2")
+        val conflicting = draft.copy(rules = listOf(rule, duplicate, excluded, separateGroup))
+        assertEquals(listOf(rule, duplicate), conflicting.duplicateRules())
+        assertEquals("Remove or exclude duplicate sessions before activating.", conflicting.problem(monday))
+
+        val resolved = conflicting.copy(rules = listOf(rule, duplicate.copy(included = false), excluded, separateGroup))
+        assertTrue(resolved.duplicateRules().isEmpty())
+        assertNull(resolved.problem(monday))
+    }
     @Test fun reimportRetainsGroupSelectionsAndReportsModifications() {
         val old=listOf(rule.copy(groupName="North",included=false),rule.copy(ruleId="two",groupName="South"))
         val imported=old.map { it.copy(ruleId="fresh"+it.ruleId,included=true,start="18:00") }

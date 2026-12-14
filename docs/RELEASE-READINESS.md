@@ -1,6 +1,17 @@
 # UniMate release readiness
 
-Phases 09 through 09.2 cover verification of the unsigned release candidate. Permanent signing and distribution belong to Phase 10.
+## v1.0.0 personal update
+
+Version 1.0.0 uses version code 11, package `com.unimate.app` and Room schema 7. [Phase 11-D.1 regression](QA-VERIFICATION.md#phase-11-d1-final-regression-and-v100-update)
+
+- [x] Verify 94 JVM tests, zero lint errors, and all 60 offline API 35 cases across full runs and targeted retries. The final targeted run passed all three selected cases. A single clean full connected run remains unverified.
+- [x] Verify the optimized unsigned APK at 2,674,884 bytes against the 15,000,000-byte limit. Alignment, version metadata, offline permissions and the private-file scan passed. The signed v0.9.0 APK retained its verified checksum.
+- [ ] Owner signs the verified candidate with the existing permanent release key and verifies the certificate, alignment, size, permissions and privacy of `release/1.0.0/UniMate.apk`. [Signing runbook](RELEASE-SIGNING.md#sign-and-verify-after-approval)
+- [ ] Verify the same-signer upgrade from v0.9.0 with synthetic data and perform an optimized signed smoke test. [Upgrade protocol](RELEASE-SIGNING.md#test-the-data-preserving-update)
+- [ ] Complete representative-device acceptance, including supported Android versions, TalkBack speech and contrast, alarm timing, launchers and widgets, biometric hardware, low storage, and third-party storage providers.
+- [ ] Verify historical GitHub PDF exposure remediation and the independent physical-media key recovery copy.
+
+## Prior acceptance and signing
 
 - [x] Phase 08, Phase 09 and approved Phase 09.1 commit `b7b6092` integrated into `develop`. Task 09.2 acceptance runs on `feature/final-acceptance`.
 - [x] The original timetable is local, untracked and ignored. Its blob is absent from the outgoing `feature/final-acceptance` ancestry.
@@ -75,7 +86,7 @@ PASS means the named requirement was demonstrated within the stated scope. FAIL 
 | Accessibility | PARTIAL | Task 09.2-A verified six labeled navigation controls in compact portrait and landscape at 100% and 130%, grouped checkbox and switch labels, measured sampled contrast, and observed TalkBack navigation and focus on the Sinhala Reports heading. Broader form factors, spoken announcements and full contrast coverage remain open. |
 | Database migrations | PASS | API 35 migrated populated historical Room schemas 1–6 to schema 7. Existing records survived without inferred signatures. |
 | Offline operation | PASS | All 48 connected tests passed with airplane mode enabled, Wi-Fi disabled and no default network on API 35. Broader manual offline walkthroughs remain unverified. |
-| APK size | PASS | The Phase 09.2-D optimized unsigned release is 2,649,880 bytes against a 15,000,000-byte target. Size of the permanently signed artifact remains unverified. |
+| APK size | PASS | The signed v0.9.0 APK is 2,672,371 bytes against a 15,000,000-byte target. The signed v1.0.0 size check follows owner signing. |
 | Manifest permissions | PASS | Source components and packaged app permissions reviewed. |
 | Private data exclusion | PASS | Original PDF remains ignored and local. Final APK inspection found no matching file or suspect entries. |
 | Remote Git history privacy | OPEN | The earlier exposed branch now advertises a clean tip. Historical GitHub access, cached copies, forks and clones still require verification. |

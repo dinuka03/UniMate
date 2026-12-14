@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.performSemanticsAction
@@ -32,7 +33,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
@@ -372,13 +372,17 @@ class UniMateNavigationTest {
         val search = node(R.string.qa_search_attendance)
         compose.waitUntil(15_000) { compose.onAllNodesWithText(text(R.string.qa_search_attendance)).fetchSemanticsNodes().isNotEmpty() }
         search.performTextReplacement("Data Structures")
-        val records = compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText(text(R.string.qa_search_attendance))))
+        val records = compose.onNode(hasScrollToIndexAction())
+        val signatureRow = hasText(signature) and hasText(text(R.string.stat_attended)) and hasClickAction()
         compose.waitUntil(15_000) {
-            runCatching { records.performScrollToNode(hasText(signature)) }.isSuccess
+            runCatching { records.performScrollToNode(signatureRow) }.isSuccess
         }
-        node(R.string.stat_attended).assertExists()
         capture("records", theme)
-        compose.onNode(hasText(signature) and androidx.compose.ui.test.hasClickAction()).performClick()
+        // The search layout can shift before the screenshot finishes. Reacquire the lazy row before tapping.
+        compose.waitUntil(15_000) {
+            runCatching { records.performScrollToNode(signatureRow) }.isSuccess
+        }
+        compose.onNode(signatureRow).assertIsDisplayed().performClick()
         node(R.string.qa_response_and_correction_history).performScrollTo().assertExists()
         back()
 

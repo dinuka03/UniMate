@@ -2,7 +2,7 @@
 
 ## Preparation status
 
-The 14 December 2026 preparation preserves application ID `com.unimate.app`, minimum API 26 and target API 35. The verified unsigned candidate has version code 10. Gradle has no release signing configuration or credential inputs. The owner generated and verified the permanent PKCS12 key under alias `unimate-release` with RSA 3072 and a certificate expiring on 1 May 2054. Use this key for future releases.
+The personal-use update preserves application ID `com.unimate.app`, Room schema 7, minimum API 26 and target API 35. The v1.0.0 candidate uses version code 11. Gradle has no release signing configuration or credential inputs. The owner generated and verified the permanent PKCS12 key under alias `unimate-release` with RSA 3072 and a certificate expiring on 1 May 2054. Use this key for the update.
 
 ## Owner-controlled key
 
@@ -14,13 +14,14 @@ The independent physical-media backup remains pending. Copy the keystore to sepa
 
 ## Sign and verify after approval
 
-Build with the existing unsigned `assembleRelease` workflow and use the installed SDK Build Tools 35.0.0 to sign the verified candidate outside Gradle. Run from the repository root in a local interactive console with `$keystore` set to the owner’s existing key. The digest below identifies the local Task 10-A.3 unsigned candidate. Use a separately verified expected digest for a later approved artifact. [Android command-line signing](https://developer.android.com/build/building-cmdline#sign_cmdline)
+Use the installed SDK Build Tools 35.0.0 to sign the verified candidate outside Gradle. Run from the repository root in a local interactive console and enter the password only at the prompt. The versioned output path preserves the signed v0.9.0 at `release/UniMate.apk`. [Android command-line signing](https://developer.android.com/build/building-cmdline#sign_cmdline)
 
 ```powershell
 $buildTools = 'C:\Users\prasad\tools\android-sdk\build-tools\35.0.0'
+$keystore = 'D:\UniMate-Private-Backup\Signing\unimate-release.p12'
 $unsigned = (Resolve-Path 'app/build/outputs/apk/release/app-release-unsigned.apk').Path
-$expectedSha256 = '1E05250B38BC81E6AD0046422A3ADB8A1B27B5EBC9A82682D719369214BF7139'
-$outputDir = New-Item -ItemType Directory -Path 'release' -Force
+$expectedSha256 = 'E9920E85E7B904CD9EF21C9FB716B204CE0BDD7DF4EC574ACE9B3C3B7E45E40F'
+$outputDir = New-Item -ItemType Directory -Path 'release/1.0.0' -Force
 $signed = Join-Path $outputDir.FullName 'UniMate.apk'
 $alias = 'unimate-release'
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $unsigned).Hash -ne $expectedSha256) {
@@ -29,7 +30,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $unsigned).Hash -ne $expectedSh
 if (Test-Path -LiteralPath $signed) { throw 'Choose a new signed APK output path.' }
 & "$buildTools\zipalign.exe" -c -P 16 4 $unsigned
 if ($LASTEXITCODE -ne 0) { throw 'Unsigned APK alignment check failed.' }
-& "$buildTools\apksigner.bat" sign --ks $keystore --ks-key-alias $alias --in $unsigned --out $signed
+& "$buildTools\apksigner.bat" sign --ks $keystore --ks-key-alias $alias --v4-signing-enabled false --in $unsigned --out $signed
 if ($LASTEXITCODE -ne 0) { throw 'APK signing failed.' }
 & "$buildTools\apksigner.bat" verify --verbose --print-certs -Werr $signed
 if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
@@ -43,7 +44,7 @@ $bytes
 Get-FileHash -Algorithm SHA256 -LiteralPath $signed
 ```
 
-Compare the certificate SHA-256 against the owner-verified fingerprint `24:CB:F7:76:C4:40:CC:10:AB:EC:B5:6A:FA:83:DB:F1:6C:20:9D:33:8A:C1:3C:69:5E:36:83:3D:B7:9F:DF:A8`. Confirm application ID `com.unimate.app`, version `0.9.0` with version code 10, minimum API 26 and target API 35. Check that the manifest omits Internet permission. Scan the signed ZIP for PDF names and headers, the known private PDF digest and signing or credential files. Check outgoing Git objects and the staged file list before any push. Keep only verification results and public certificate or artifact fingerprints in release evidence. [apksigner reference](https://developer.android.com/tools/apksigner)
+Compare the certificate SHA-256 against the owner-verified fingerprint `24:CB:F7:76:C4:40:CC:10:AB:EC:B5:6A:FA:83:DB:F1:6C:20:9D:33:8A:C1:3C:69:5E:36:83:3D:B7:9F:DF:A8`. Confirm application ID `com.unimate.app`, version `1.0.0` with version code 11, minimum API 26 and target API 35. Check that the manifest omits Internet permission. Scan the signed ZIP for PDF names and headers, the known private PDF digest and signing or credential files. Check outgoing Git objects and the staged file list before any push. Keep only verification results and public certificate or artifact fingerprints in release evidence. [apksigner reference](https://developer.android.com/tools/apksigner)
 
 ## Test the data-preserving update
 
@@ -53,4 +54,4 @@ Use a disposable emulator or dedicated test device and synthetic records. First 
 2. Verify both APK certificates and confirm the candidate has a higher version code for the upgrade test. Apply it with `adb -s <test-device-serial> install -r <signed-apk>`. If Android rejects the update, preserve the installation and record the error.
 3. Compare the records and settings after launch. Exercise database migration, app lock, notification reconciliation, widget refresh and backup restore. Record the Android API level, version codes, public signer fingerprint, exact APK bytes and outcome. Test the first signed install and optimized startup separately.
 
-The signed personal-use APK passed signature, alignment, identity, size and privacy checks and the API 35 offline smoke test. The signed artifact is 2,672,371 bytes. Its SHA-256 is `F58861F8B5E2A98F1B43A3780701945CB54C80B45A284578EC7EFC2ADBD8A5AE`. Same-signer upgrade testing, independent physical-media key backup, historical GitHub PDF remediation and outstanding device acceptance remain open. [Signed APK QA](QA-VERIFICATION.md#task-10-a3-signed-apk-smoke-test) · [Release-readiness checklist](RELEASE-READINESS.md)
+The signed v0.9.0 personal-use APK passed signature, alignment, identity, size and privacy checks and the API 35 offline smoke test. It is 2,672,371 bytes. Its SHA-256 is `F58861F8B5E2A98F1B43A3780701945CB54C80B45A284578EC7EFC2ADBD8A5AE`. Owner signing and same-signer upgrade verification for v1.0.0 remain open, alongside the independent physical-media key backup, historical GitHub PDF remediation and outstanding device acceptance. [Signed v0.9.0 QA](QA-VERIFICATION.md#task-10-a3-signed-apk-smoke-test) · [Release-readiness checklist](RELEASE-READINESS.md)

@@ -219,6 +219,8 @@ Phase 09 hardened import, backup, PIN and notification behavior and expanded Sin
 
 Historical GitHub PDF exposure and representative-device acceptance remain open. Phase 10 covers permanent signing and distribution after release approval. [Release-readiness checklist](docs/RELEASE-READINESS.md) · [Privacy remediation approval request](docs/PRIVACY-REMEDIATION-APPROVAL.md)
 
+Phase 11 redesigns the academic dashboard and workflows for compact screens, light and dark themes, and English and Sinhala. The unsigned v1.0.0 candidate uses version code 11, application ID `com.unimate.app`, and Room schema 7. The existing signed v0.9.0 remains at `release/UniMate.apk`. The owner can sign the update to `release/1.0.0/UniMate.apk` with the same key. [Regression](docs/QA-VERIFICATION.md#phase-11-d1-final-regression-and-v100-update) · [Signing runbook](docs/RELEASE-SIGNING.md)
+
 ## Measure the release APK
 
 `.\gradlew.bat assembleRelease` applies R8 code optimization and resource shrinking. It produces an unsigned APK for local size checks. Measure the final signed artifact before distribution against the target of 15,000,000 bytes.
