@@ -107,7 +107,7 @@ fun ScreenHeader(
             .fillMaxWidth()
             .background(Brush.horizontalGradient(listOf(HeaderGreen, HeaderGreenLight)))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .heightIn(min = 56.dp)
+            .heightIn(min = 52.dp)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -129,7 +129,7 @@ fun ScreenHeader(
             title,
             modifier = Modifier.weight(1f).semantics { heading() },
             color = Color.White,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
         )
         actions()
@@ -137,22 +137,26 @@ fun ScreenHeader(
 }
 
 @Composable
-fun ScreenContent(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun ScreenContent(
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             modifier = Modifier
                 .widthIn(max = 680.dp)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = if (compact) 14.dp else 16.dp, vertical = if (compact) 10.dp else 16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 14.dp),
             content = content,
         )
     }
 }
 
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(modifier: Modifier = Modifier, compact: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -160,10 +164,30 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
         border = CardDefaults.outlinedCardBorder(),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(if (compact) 10.dp else 14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
             content = content,
         )
+    }
+}
+
+@Composable
+internal fun CompactAction(label: String, @DrawableRes icon: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 48.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            UniIcon(icon, Modifier.size(18.dp))
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 

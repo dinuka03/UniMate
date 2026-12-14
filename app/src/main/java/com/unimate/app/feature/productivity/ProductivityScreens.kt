@@ -132,7 +132,7 @@ fun ProductivityHome(repository: CalendarRepository, term: Long?, now: LocalDate
     val nextExam = open.filter { taskMatches(it, TaskView.Exams, now) }
         .minByOrNull { it.details.startDate.atTime(it.details.startTime ?: java.time.LocalTime.MAX) }
     val nextAssignment = open.firstOrNull { it.due >= now && it.details.category == EventCategory.ASSIGNMENT }
-    Panel {
+    Panel(compact = true) {
         nextExam?.let {
             SettingsRow(stringResource(R.string.planner_upcoming_exam, it.details.title), it.details.startDate.toString(), R.drawable.ic_exam) { openTask(it.id) }
         }
@@ -140,9 +140,9 @@ fun ProductivityHome(repository: CalendarRepository, term: Long?, now: LocalDate
             SettingsRow(stringResource(R.string.planner_next_assignment, it.details.title), it.due.toLocalDate().toString(), R.drawable.ic_assignment) { openTask(it.id) }
         }
         SettingsRow(
-            stringResource(R.string.qa_academic_planner),
-            tasks?.let { pluralStringResource(R.plurals.planner_open_tasks, open.size, open.size) },
-            R.drawable.ic_calendar,
+            tasks?.let { pluralStringResource(R.plurals.planner_open_tasks, open.size, open.size) }
+                ?: stringResource(R.string.planner_open_view),
+            icon = R.drawable.ic_calendar,
         ) { showPlanner(TaskView.Open) }
         SettingsRow(stringResource(R.string.qa_unimate_assistant), icon = R.drawable.ic_unimate_brand, onClick = assistant)
     }

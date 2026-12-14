@@ -292,11 +292,18 @@ fun UniMateNavHost(
                     decisions?.get(it.row.occurrenceId)?.status in setOf(AttendanceStatus.CANCELLED, AttendanceStatus.HOLIDAY) }
                 val next = live.firstOrNull { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) >= now }
                 val dashboard = active?.let { sem ->
-                    DashboardSchedule(sem.name, live.filter { it.day == day }.map { it.display(resources) }, next?.display(resources),
-                        counts?.attended, counts?.absent, counts?.pending, counts?.planningAttend, counts?.planningSkip, counts?.cancelled)
+                    DashboardSchedule(sem.name,
+                        live.filter { it.day == day }.map { it.display(resources, decisions?.get(it.row.occurrenceId)?.status) },
+                        next?.display(resources), counts?.attended, counts?.absent, counts?.pending,
+                        counts?.planningAttend, counts?.planningSkip, counts?.cancelled, next?.day)
                 }
                 val nextTime = next?.let { LocalDateTime.of(it.day, java.time.LocalTime.parse(it.start)) }
-                HomeScreen(currentHome,openImport,now,dashboard) {
+                HomeScreen(currentHome, openImport, now, dashboard,
+                    onPlanner = productivity?.let { { plannerView = TaskView.All; open(Destination.ACADEMIC_PLANNER) } },
+                    onRecords = { open(Destination.RECORDS) },
+                    onBackup = productivity?.let { { open(Destination.BACKUPS) } },
+                    onNext = next?.let { { openDetails(it.row.occurrenceId) } },
+                ) {
                     productivity?.let { app ->
                         ProductivityHome(app.calendarRepository, active?.id, now, { view ->
                             plannerView = view
@@ -316,10 +323,15 @@ fun UniMateNavHost(
             screen(Destination.TIMETABLE) {
                 val rows by schedule.lectures.collectAsStateWithLifecycle()
                 val active by schedule.active.collectAsStateWithLifecycle()
+                val records = (currentAttendance as? AttendanceState.Ready)?.records.orEmpty()
+                val statuses = remember(records, currentClock) {
+                    records.associate { it.id to it.decision(currentClock).status }
+                }
                 TimetableScreen(openImport, { open(Destination.CALENDAR) }, { open(Destination.TIMETABLE_MANAGEMENT) },
-                    lecturesOn={ day -> rows.filter { it.day==day }.map { it.display(resources) } },
+                    lecturesOn={ day -> rows.filter { it.day==day }.map { it.display(resources, statuses[it.row.occurrenceId]) } },
                     onLecture={ day,index -> rows.filter { it.day==day }.getOrNull(index)?.let { openDetails(it.row.occurrenceId) } },
-                    semesterActive=active!=null,today=LocalDate.now(schedule.zone()), todayRequest=todayRequest)
+                    semesterActive=active!=null,today=LocalDate.now(schedule.zone()), todayRequest=todayRequest,
+                    semesterName = active?.name, onSemesters = { open(Destination.SEMESTERS) })
             }
             screen(Destination.CALENDAR) {
                 val rows by schedule.lectures.collectAsStateWithLifecycle()
