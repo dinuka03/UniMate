@@ -17,6 +17,12 @@ import com.unimate.app.domain.analytics.SubjectKey
 import com.unimate.app.feature.reports.AnalyticsState
 import com.unimate.app.ui.components.LabeledCheckbox
 import com.unimate.app.ui.components.ScreenContent
+import com.unimate.app.ui.components.ActionRow
+import com.unimate.app.ui.components.Panel
+import com.unimate.app.ui.components.PrimaryButton
+import com.unimate.app.ui.components.SecondaryButton
+import com.unimate.app.ui.components.SectionHeader
+import com.unimate.app.ui.components.SelectionPills
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import java.time.DayOfWeek
@@ -95,29 +101,32 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
         if (share) shareDocument(context, name, mime, bytes)
         else { data = bytes; save.launch(name) }
     }
-    ScreenContent {
-        ExportChoice(stringResource(R.string.release_ui_format), if (pdf) "PDF" else "CSV", listOf("PDF", "CSV")) { pdf = it == "PDF" }
-        if (!pdf) ExportChoice(stringResource(R.string.release_ui_csv_content), kind, CsvReport.entries,
-            { entry -> stringResource(entry.label) }) { kind = it }
-        ExportChoice(stringResource(R.string.release_ui_semester), semester, listOf(null) + state.semesters.map { it.id },
-            { id -> state.semesters.find { it.id == id }?.name ?: stringResource(R.string.signature_all_semesters) }) {
-            semester = it; subjectTerm = null; subjectModule = null
-        }
-        val subjects = state.rows.filter { semester == null || it.subject.semester == semester }.distinctBy { it.subject }
-        ExportChoice(stringResource(R.string.release_ui_subject), subject, listOf(null) + subjects.map { it.subject }, { key ->
-            subjects.find { it.subject == key }?.subjectLabel ?: stringResource(R.string.signature_all_modules)
-        }) { subjectTerm = it?.semester; subjectModule = it?.module }
-        ExportChoice(stringResource(R.string.release_ui_dates), period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom"),
-            { value -> stringResource(when (value) {
-                "Daily" -> R.string.cal_repeat_daily
-                "Weekly" -> R.string.cal_repeat_weekly
-                "Monthly" -> R.string.cal_repeat_monthly
-                "Custom" -> R.string.signature_custom_dates
-                else -> R.string.signature_full_semester
-            }) }) { period = it }
-        if (period == "Custom") {
-            OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.release_ui_from_yyyy_mm_dd)) }, isError = start.isNotEmpty() && from == null)
-            OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.release_ui_through_yyyy_mm_dd)) }, isError = end.isNotEmpty() && through == null)
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
+            SectionHeader(stringResource(R.string.release_ui_format))
+            SelectionPills(listOf("PDF", "CSV"), if (pdf) "PDF" else "CSV", { pdf = it == "PDF" }) { it }
+            if (!pdf) ExportChoice(stringResource(R.string.release_ui_csv_content), kind, CsvReport.entries,
+                { entry -> stringResource(entry.label) }) { kind = it }
+            ExportChoice(stringResource(R.string.release_ui_semester), semester, listOf(null) + state.semesters.map { it.id },
+                { id -> state.semesters.find { it.id == id }?.name ?: stringResource(R.string.signature_all_semesters) }) {
+                semester = it; subjectTerm = null; subjectModule = null
+            }
+            val subjects = state.rows.filter { semester == null || it.subject.semester == semester }.distinctBy { it.subject }
+            ExportChoice(stringResource(R.string.release_ui_subject), subject, listOf(null) + subjects.map { it.subject }, { key ->
+                subjects.find { it.subject == key }?.subjectLabel ?: stringResource(R.string.signature_all_modules)
+            }) { subjectTerm = it?.semester; subjectModule = it?.module }
+            ExportChoice(stringResource(R.string.release_ui_dates), period, listOf("Full semester", "Daily", "Weekly", "Monthly", "Custom"),
+                { value -> stringResource(when (value) {
+                    "Daily" -> R.string.cal_repeat_daily
+                    "Weekly" -> R.string.cal_repeat_weekly
+                    "Monthly" -> R.string.cal_repeat_monthly
+                    "Custom" -> R.string.signature_custom_dates
+                    else -> R.string.signature_full_semester
+                }) }) { period = it }
+            if (period == "Custom") {
+                OutlinedTextField(start, { start = it }, label = { Text(stringResource(R.string.release_ui_from_yyyy_mm_dd)) }, isError = start.isNotEmpty() && from == null)
+                OutlinedTextField(end, { end = it }, label = { Text(stringResource(R.string.release_ui_through_yyyy_mm_dd)) }, isError = end.isNotEmpty() && through == null)
+            }
         }
         if (attendanceOutput) {
             LabeledCheckbox(stringResource(R.string.include_reasons), reasons) { reasons = it }
@@ -135,9 +144,9 @@ fun ExportScreen(app: UniMateApplication, state: AnalyticsState) {
         }
         if (!valid) Text(stringResource(R.string.release_ui_enter_a_valid_date_range))
         val ready = !busy && !state.loading && !state.failed && valid && (!pdf || sections.isNotEmpty())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = ready, onClick = { generate(false) }) { Text(stringResource(R.string.save_report)) }
-            OutlinedButton(enabled = ready, onClick = { generate(true) }) { Text(stringResource(R.string.share_report)) }
+        ActionRow {
+            PrimaryButton(stringResource(R.string.save_report), { generate(false) }, icon = R.drawable.ic_file, enabled = ready)
+            SecondaryButton(stringResource(R.string.share_report), { generate(true) }, enabled = ready)
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message)

@@ -28,6 +28,9 @@ import com.unimate.app.ui.components.Panel
 import com.unimate.app.ui.components.ScreenContent
 import com.unimate.app.ui.components.SettingsRow
 import com.unimate.app.ui.components.UniIcon
+import com.unimate.app.ui.components.ActionRow
+import com.unimate.app.ui.components.IconTile
+import com.unimate.app.ui.components.CompactAction
 import java.time.LocalDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -68,21 +71,21 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
     LaunchedEffect(messages) {
         if (messages.isNotEmpty()) list.scrollToItem(messages.size)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            UniIcon(R.drawable.ic_unimate_brand, Modifier.size(32.dp))
+            UniIcon(R.drawable.ic_quiz, Modifier.size(20.dp))
             Text(stringResource(R.string.assistant_offline), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
             TextButton(enabled = messages.isNotEmpty() && !sending, onClick = { messages = emptyList() }) { Text(stringResource(R.string.assistant_clear)) }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list,
-            verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+            verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
             item {
-                if (messages.isEmpty()) Panel {
+                if (messages.isEmpty()) Panel(compact = true) {
                     Text(stringResource(R.string.assistant_greeting), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(R.string.assistant_prompt),
-                        style = MaterialTheme.typography.titleMedium)
-                    Column {
+                        style = MaterialTheme.typography.bodyMedium)
+                    ActionRow {
                         suggestions.forEach { resource ->
                             val suggestion = stringResource(resource)
                             SuggestionChip(enabled = !sending, onClick = { send(suggestion) }, label = { Text(suggestion) })
@@ -96,7 +99,7 @@ fun AssistantScreen(load: suspend () -> StudentSnapshot, navigate: (AssistantLin
                         shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
                         Text(query, Modifier.padding(12.dp))
                     }
-                    Panel {
+                    Panel(compact = true) {
                         Text(result.text)
                         result.link?.let { link ->
                             val title = stringResource(when (link) {
@@ -144,7 +147,7 @@ fun ProductivityHome(repository: CalendarRepository, term: Long?, now: LocalDate
                 ?: stringResource(R.string.planner_open_view),
             icon = R.drawable.ic_calendar,
         ) { showPlanner(TaskView.Open) }
-        SettingsRow(stringResource(R.string.qa_unimate_assistant), icon = R.drawable.ic_unimate_brand, onClick = assistant)
+        SettingsRow(stringResource(R.string.qa_unimate_assistant), icon = R.drawable.ic_quiz, onClick = assistant)
     }
 }
 
@@ -153,25 +156,32 @@ fun WidgetsScreen() {
     val context = LocalContext.current
     val manager = remember(context) { AppWidgetManager.getInstance(context) }
     var request by remember { mutableStateOf<Int?>(null) }
-    ScreenContent {
+    ScreenContent(compact = true) {
         Text(stringResource(R.string.qa_add_a_unimate_widget_from_your))
         StudentWidget.entries.forEach { kind ->
-            Panel {
-                Text(stringResource(when (kind) {
+            Panel(compact = true) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(when (kind) {
+                        StudentWidget.Next -> R.drawable.ic_clock
+                        StudentWidget.Today -> R.drawable.ic_calendar
+                        StudentWidget.Attendance -> R.drawable.ic_reports
+                    })
+                    Text(stringResource(when (kind) {
                     StudentWidget.Next -> R.string.widget_next
                     StudentWidget.Today -> R.string.widget_today
                     StudentWidget.Attendance -> R.string.widget_attendance
-                }), style = MaterialTheme.typography.titleLarge)
+                    }), style = MaterialTheme.typography.titleMedium)
+                }
                 Text(stringResource(when (kind) {
                     StudentWidget.Next -> R.string.widget_next_description
                     StudentWidget.Today -> R.string.widget_today_description
                     StudentWidget.Attendance -> R.string.widget_attendance_description
-                }))
+                }), style = MaterialTheme.typography.bodyMedium)
                 if (manager.isRequestPinAppWidgetSupported) {
-                    OutlinedButton(onClick = {
+                    CompactAction(stringResource(R.string.release_ui_add_widget), R.drawable.ic_add, {
                         request = if (manager.requestPinAppWidget(ComponentName(context, kind.receiver), null, null))
                             R.string.widget_confirm_placement else R.string.widget_picker_fallback
-                    }) { Text(stringResource(R.string.release_ui_add_widget)) }
+                    }, Modifier.fillMaxWidth())
                 }
             }
         }

@@ -1,7 +1,9 @@
 package com.unimate.app.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +22,10 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -41,6 +47,7 @@ import com.unimate.app.data.repository.AppPreferences
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.ScheduleRepository
 import com.unimate.app.data.repository.AnalyticsPreferences
+import com.unimate.app.data.repository.NoticePreferences
 import com.unimate.app.data.repository.AttendanceRepository
 import com.unimate.app.data.repository.SignatureRepository
 import com.unimate.app.data.local.LectureResponse
@@ -48,8 +55,19 @@ import com.unimate.app.data.local.SignatureStatus
 import com.unimate.app.domain.calendar.EventDetails
 import com.unimate.app.domain.calendar.EventCategory
 import com.unimate.app.domain.reminder.Answers
+import com.unimate.app.domain.reminder.Candidate
+import com.unimate.app.domain.reminder.NoticeSettings
 import com.unimate.app.feature.attendance.AttendanceViewModel
 import com.unimate.app.feature.reports.AnalyticsViewModel
+import com.unimate.app.feature.reminder.AndroidReminders
+import com.unimate.app.feature.reminder.ReminderEngine
+import com.unimate.app.feature.reminder.ReminderPlatform
+import com.unimate.app.feature.reminder.ReminderUi
+import com.unimate.app.feature.reminder.ReminderCenter
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.flowOf
 import com.unimate.app.domain.timetable.ScheduleDraft
 import com.unimate.app.domain.timetable.SessionRule
 import com.unimate.app.domain.timetable.Delivery
@@ -191,6 +209,105 @@ class UniMateNavigationTest {
     @Test fun dashboardAndTimetableLight() = verifyRedesignedScreens(ThemeMode.LIGHT)
 
     @Test fun dashboardAndTimetableDark() = verifyRedesignedScreens(ThemeMode.DARK)
+
+    @Test fun remainingFeatureRoutesLight() = verifyRemainingFeatureRoutes(ThemeMode.LIGHT)
+
+    @Test fun remainingFeatureRoutesDark() = verifyRemainingFeatureRoutes(ThemeMode.DARK)
+
+    private fun verifyRemainingFeatureRoutes(theme: ThemeMode) {
+        showApp(theme = theme, showTools = true)
+        compose.onNodeWithTag("primary:MORE").performClick()
+        capture("more", theme)
+        fun openFromMore(query: String, route: Int, heading: Int) {
+            node(R.string.menu_search).performScrollTo().performTextReplacement(query)
+            compose.onNode(hasText(text(route)) and !hasSetTextAction()).performScrollTo().performClick()
+            node(heading).assertExists()
+        }
+        openFromMore("Backup", R.string.backup_title, R.string.create_backup)
+        capture("backup", theme)
+        back()
+        openFromMore("Privacy", R.string.privacy_title, R.string.lock_title)
+        node(R.string.security_device_fallback).assertExists()
+        capture("security", theme)
+        back()
+        openFromMore("Planner", R.string.academic_planner, R.string.planner_add_task)
+        capture("planner", theme)
+        back()
+        openFromMore("Assistant", R.string.unimate_assistant, R.string.assistant_offline)
+        capture("assistant", theme)
+        back()
+        openFromMore("Widgets", R.string.home_widgets, R.string.widget_next)
+        back()
+        openFromMore("Settings", R.string.nav_settings, R.string.settings_appearance)
+        capture("settings", theme)
+        node(R.string.menu_search).performTextReplacement("Language")
+        node(R.string.settings_language).assertHasClickAction()
+        node(R.string.theme_light).assertDoesNotExist()
+    }
+
+    @Test fun sinhalaSettingsSearchAt130Percent() {
+        val sinhala = context.localized("si")
+        showApp(width = 320.dp, sinhala = true, showTools = true)
+        compose.onNodeWithTag("primary:MORE").performClick()
+        fun localized(id: Int) = compose.onNodeWithText(sinhala.getString(id))
+        val term = sinhala.getString(R.string.semester_manage)
+        localized(R.string.menu_search).performTextReplacement(term)
+        compose.onNode(hasText(term) and !hasSetTextAction()).assertHasClickAction().assertHeightIsAtLeast(48.dp)
+        localized(R.string.backup_title).assertDoesNotExist()
+    }
+
+    @Test fun independentConfirmationLight() = verifyIndependentConfirmation(ThemeMode.LIGHT)
+
+    @Test fun independentConfirmationDark() = verifyIndependentConfirmation(ThemeMode.DARK)
+
+    private fun verifyIndependentConfirmation(theme: ThemeMode) {
+        val clock = Clock.fixed(Instant.parse("2030-01-07T10:00:00Z"), ZoneOffset.UTC)
+        val date = LocalDate.now(clock)
+        val calendar = CalendarRepository(database)
+        val schedule = ScheduleRepository(database, calendar, clock)
+        val platform = object : ReminderPlatform {
+            override fun allowed() = true
+            override fun schedule(at: Long?) = Unit
+            override fun post(candidate: Candidate, attempt: Long, repeating: Boolean, silent: Boolean) = true
+            override fun dismiss(key: String) = Unit
+        }
+        val engine = ReminderEngine(database, schedule, calendar, NoticePreferences(context), platform, clock,
+            flowOf(NoticeSettings(before = false, morning = false, quiet = false)))
+        val term = runBlocking {
+            schedule.activate(ScheduleDraft(name = "Confirmation fixture", start = date.toString(), end = date.toString(),
+                zone = "UTC", rules = listOf(SessionRule(code = "CS204", title = "Data Structures",
+                    weekday = date.dayOfWeek.value, start = "09:00", end = "10:00"))))
+        }
+        runBlocking { engine.refresh(deliver = true) }
+        val occurrence = checkNotNull(engine.overview.value.queue.single { it.combined }.lecture).id
+        val ui = ReminderUi(engine, AndroidReminders(context), 0)
+        compose.setContent {
+            UniMateTheme(theme == ThemeMode.DARK) {
+                Surface(Modifier.fillMaxSize()) { ReminderCenter(ui, occurrence, {}, {}) }
+            }
+        }
+        node(R.string.qa_yes).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(text(R.string.stat_attended)).fetchSemanticsNodes().isNotEmpty() }
+        node(R.string.signature_yes).assertHasClickAction()
+        node(R.string.signature_no).assertHasClickAction()
+        capture("confirmation", theme)
+        node(R.string.stat_attended).performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasText(text(R.string.signature_no)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText(text(R.string.stat_attended)).fetchSemanticsNodes().isEmpty()
+        }
+        node(R.string.signature_no).performSemanticsAction(SemanticsActions.OnClick) { check(it()) }
+        val signatures = SignatureRepository(database, schedule)
+        compose.waitUntil(10_000) {
+            runBlocking { signatures.record(term, occurrence, clock.millis())?.status == SignatureStatus.NOT_SIGNED } ||
+                compose.onAllNodesWithText(text(R.string.signature_confirmation_failed)).fetchSemanticsNodes().isNotEmpty()
+        }
+        node(R.string.signature_confirmation_failed).assertDoesNotExist()
+        runBlocking {
+            assertTrue(database.reminderDao().response(occurrence)?.answers?.actual == "yes")
+            assertTrue(signatures.record(term, occurrence, clock.millis())?.status == SignatureStatus.NOT_SIGNED)
+        }
+    }
 
     @Test fun calendarRecordsAndReportsLight() = verifyCalendarRecordsAndReports(ThemeMode.LIGHT)
 

@@ -83,8 +83,8 @@ fun ReminderSettings(ui: ReminderUi) {
             message = context.getString(R.string.reminder_android_settings_unavailable)
         }
     }
-    ScreenContent {
-        Panel {
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
             SectionHeader(stringResource(R.string.qa_delivery))
             NoticeToggle(stringResource(R.string.ui_enable_unimate_reminders), settings.enabled) { v -> change { it.copy(enabled=v) } }
             SupportingText(if (permitted) stringResource(R.string.ui_android_notifications_allowed) else stringResource(R.string.reminder_permission_fallback))
@@ -103,7 +103,7 @@ fun ReminderSettings(ui: ReminderUi) {
             })
             if (message.isNotBlank()) InfoStrip(message)
         }
-        Panel {
+        Panel(compact = true) {
             SectionHeader(stringResource(R.string.qa_morning_timetable))
             NoticeToggle(stringResource(R.string.ui_morning_summary), settings.morning) { v -> change { it.copy(morning=v) } }
             TimeSetting(stringResource(R.string.ui_morning_time), settings.morningMinute) { v -> change { it.copy(morningMinute=v) } }
@@ -117,7 +117,7 @@ fun ReminderSettings(ui: ReminderUi) {
             NoticeToggle(stringResource(R.string.ui_include_days_without_lectures), settings.emptyMorning) { v -> change { it.copy(emptyMorning=v) } }
             NoticeToggle(stringResource(R.string.ui_include_holiday_only_days), settings.holidayMorning) { v -> change { it.copy(holidayMorning=v) } }
         }
-        Panel {
+        Panel(compact = true) {
             SectionHeader(stringResource(R.string.qa_lecture_confirmations))
             NoticeToggle(stringResource(R.string.ui_pre_lecture_reminder), settings.before) { v -> change { it.copy(before=v) } }
             IntervalSetting(stringResource(R.string.ui_minutes_before_lecture), settings.beforeMinutes, listOf(5,10,15,30,60)) { v ->
@@ -140,13 +140,13 @@ fun ReminderSettings(ui: ReminderUi) {
                 change { it.copy(snoozeMinutes=v) }
             }
         }
-        Panel {
+        Panel(compact = true) {
             SectionHeader(stringResource(R.string.qa_quiet_hours))
             NoticeToggle(stringResource(R.string.ui_defer_reminders_during_quiet_hours), settings.quiet) { v -> change { it.copy(quiet=v) } }
             TimeSetting(stringResource(R.string.ui_quiet_hours_start), settings.quietStart) { v -> change { it.copy(quietStart=v) } }
             TimeSetting(stringResource(R.string.ui_quiet_hours_end), settings.quietEnd) { v -> change { it.copy(quietEnd=v) } }
         }
-        Panel {
+        Panel(compact = true) {
             SectionHeader(stringResource(R.string.qa_academic_events_and_summaries))
             NoticeToggle(stringResource(R.string.ui_calendar_event_reminders), settings.events) { v -> change { it.copy(events=v) } }
             NoticeToggle(stringResource(R.string.ui_daily_activity_summary), settings.daily) { v -> change { it.copy(daily=v) } }
@@ -196,7 +196,7 @@ fun HomeReminders(ui: ReminderUi, countdownMinutes: Long?, open: (String?) -> Un
         it.lecture != null && (it.cadence.attempts > 0 || it.cadence.snooze != null || it.availableAt?.let { at -> at <= now } == true)
     }
     val permitted = remember(ui.permissionRevision) { ui.platform.allowed() }
-    Panel {
+    Panel(compact = true) {
         SectionHeader(stringResource(R.string.qa_reminders))
         countdownMinutes?.let {
             val label = if (it < 1) stringResource(R.string.ui_starting_now)
@@ -249,9 +249,8 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
     val now = System.currentTimeMillis()
     val pending = data.queue.filter { it.lecture != null && (it.cadence.attempts > 0 || it.cadence.snooze != null || it.availableAt?.let { time -> time <= now } == true) }
     val upcoming = data.queue.filter { it.at != null && it !in pending }.sortedBy { it.at }
-    ScreenContent {
-        SectionHeader(stringResource(R.string.qa_notification_center))
-        SecondaryButton(stringResource(R.string.qa_notification_settings), onSettings)
+    ScreenContent(compact = true) {
+        CompactAction(stringResource(R.string.qa_notification_settings), R.drawable.ic_settings, onSettings, Modifier.fillMaxWidth())
         if (!ui.platform.allowed()) InfoStrip(stringResource(R.string.reminder_center_without_permission))
         SelectionPills(CenterTab.entries, tab, {tab=it}) { stringResource(it.label) }
         when (tab) {
@@ -259,22 +258,30 @@ fun ReminderCenter(ui: ReminderUi, initialOccurrence: String?, onLectureDetails:
                 val rows = if (tab == CenterTab.Pending) pending else upcoming
                 if (rows.isEmpty()) SupportingText(if (tab == CenterTab.Pending) stringResource(R.string.ui_no_pending_confirmations) else stringResource(R.string.ui_no_upcoming_reminders))
                 rows.take(60).forEach { item ->
-                    Panel {
+                    Panel(compact = true) {
                         SectionHeader(item.title)
                         SupportingText(if (item.combined) stringResource(item.confirmationLabel)
                             else item.question?.let { stringResource(it.label) } ?: item.body.lineSequence().first())
-                        item.at?.let { DetailRow(stringResource(R.string.ui_next_reminder), displayReminderTime(it)) }
-                        if (item.cadence.attempts > 0) DetailRow(stringResource(R.string.ui_delivery_attempts), item.cadence.attempts.toString())
-                        item.cadence.last?.let { DetailRow(stringResource(R.string.ui_last_reminder_attempt), displayReminderTime(it)) }
-                        if (item.cadence.snooze != null) DetailRow(stringResource(R.string.cal_status), stringResource(R.string.ui_snoozed))
-                        item.lecture?.let { SecondaryButton(stringResource(R.string.qa_open_confirmation), {selected=it.id}) }
+                        val metrics = listOfNotNull(
+                            item.at?.let { stringResource(R.string.ui_next_reminder) to displayReminderTime(it) },
+                            item.cadence.attempts.takeIf { it > 0 }?.let {
+                                stringResource(R.string.ui_delivery_attempts) to it.toString()
+                            },
+                            item.cadence.last?.let { stringResource(R.string.ui_last_reminder_attempt) to displayReminderTime(it) },
+                            if (item.cadence.snooze != null) stringResource(R.string.cal_status) to stringResource(R.string.ui_snoozed) else null,
+                        )
+                        if (metrics.isNotEmpty()) MetricStrip(*metrics.toTypedArray())
+                        item.lecture?.let {
+                            CompactAction(stringResource(R.string.qa_open_confirmation), R.drawable.ic_check,
+                                { selected = it.id }, Modifier.fillMaxWidth())
+                        }
                     }
                 }
             }
             CenterTab.History -> {
                 if (history.isEmpty()) SupportingText(stringResource(R.string.qa_delivery_attempts_and_completed_confirmations_will))
                 history.forEach { item ->
-                    Panel {
+                    Panel(compact = true) {
                         SectionHeader(item.title)
                         DetailRow(stringResource(R.string.cal_status), stringResource(when (item.status) {
                             "Pending" -> R.string.ui_pending
@@ -319,18 +326,18 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
             } finally { busy=false }
         }
     }
-    fun sign(status: SignatureStatus) {
+    fun sign(key: String, revision: String?, status: SignatureStatus) {
         busy = true
         scope.launch {
-            try { failed = !ui.engine.respondSignature(item.key, status, item.actionRevision) }
+            try { failed = !ui.engine.respondSignature(key, status, revision) }
             catch (error: Exception) {
                 if (error is CancellationException) throw error
                 failed = true
             } finally { busy = false }
         }
     }
-    ScreenContent {
-        Panel {
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
             SectionHeader(item.title)
             SupportingText(item.body)
             val prompt = if (item.combined) when (question) {
@@ -344,9 +351,13 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
                 Text(stringResource(it), style=MaterialTheme.typography.titleMedium)
             }
             if (yesNo) {
-                val actual = item.combined && question == Question.Actual
-                PrimaryButton(stringResource(if (actual) R.string.stat_attended else R.string.qa_yes), {send(Reply.Yes)}, enabled=!busy)
-                SecondaryButton(stringResource(if (actual) R.string.stat_absent else R.string.qa_no), {send(Reply.No)}, enabled=!busy)
+                val actual = question == Question.Actual
+                ActionRow {
+                    PrimaryButton(stringResource(if (actual) R.string.stat_attended else R.string.qa_yes),
+                        { send(Reply.Yes) }, icon = R.drawable.ic_check, enabled = !busy)
+                    SecondaryButton(stringResource(if (actual) R.string.stat_absent else R.string.qa_no),
+                        { send(Reply.No) }, icon = R.drawable.ic_close, enabled = !busy)
+                }
             } else if (question != null) {
                 val reasons = Reason.entries.filter { it.cancellation == (question == Question.Cancellation) }
                 SelectionPills<Reason?>(reasons, reason, { reason=it }) { it?.let { stringResource(it.labelRes) }.orEmpty() }
@@ -356,10 +367,14 @@ private fun ConfirmationCard(ui: ReminderUi, item: Candidate, onLectureDetails: 
                     { send(Reply.Reason, editSchedule = true) }, enabled = !busy)
             }
             if (item.signaturePending) {
+                SectionDivider()
                 SectionHeader(stringResource(R.string.signature_question))
-                SignatureChoices(enabled = !busy, onSelect = ::sign)
+                SignatureChoices(enabled = !busy) { status ->
+                    sign(item.key, item.actionRevision, status)
+                }
             }
-            if (question != Question.Cancellation || !item.combined) SecondaryButton(stringResource(R.string.qa_remind_later), {showSnooze=!showSnooze}, enabled=!busy)
+            if (question != Question.Cancellation || !item.combined) SecondaryButton(stringResource(R.string.qa_remind_later),
+                {showSnooze=!showSnooze}, icon = R.drawable.ic_clock, enabled=!busy)
             if(showSnooze && (question != Question.Cancellation || !item.combined)) {
                 PrimaryButton(stringResource(R.string.qa_use_default_snooze), {send(Reply.Snooze)}, enabled=!busy)
                 IntervalSetting(stringResource(R.string.ui_snooze_for), 0, listOf(5,15,30,60)) { if(!busy) send(Reply.Snooze,it) }

@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.datastore.preferences.core.edit
@@ -33,10 +35,55 @@ import com.unimate.app.ui.components.ErrorState
 import com.unimate.app.ui.components.InfoStrip
 import com.unimate.app.ui.components.Panel
 import com.unimate.app.ui.components.ScreenContent
-import com.unimate.app.ui.components.SectionDivider
+import com.unimate.app.ui.components.SectionHeader
 import com.unimate.app.ui.components.SettingsGroup
 import com.unimate.app.ui.components.SettingsRow
 import com.unimate.app.ui.components.SupportingText
+import com.unimate.app.ui.components.UniIcon
+
+private data class MenuEntry(val label: Int, val icon: Int, val action: () -> Unit)
+
+@Composable
+private fun MenuSearch(query: String, onQuery: (String) -> Unit) {
+    OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text(stringResource(R.string.menu_search)) },
+        leadingIcon = { UniIcon(R.drawable.ic_search) })
+}
+
+private val menuWordSeparator = Regex("\\s+")
+
+private fun matchesMenu(query: String, text: String): Boolean =
+    query.trim().split(menuWordSeparator).all { text.contains(it, ignoreCase = true) }
+
+@Composable
+private fun MenuGroups(groups: List<Pair<Int, List<MenuEntry>>>, query: String, showEmpty: Boolean = true) {
+    var found = false
+    groups.forEach { (group, entries) ->
+        val title = stringResource(group)
+        val visible = entries.filter { entry ->
+            val related = when (entry.label) {
+                R.string.privacy_title -> listOf(R.string.lock_pin, R.string.lock_device,
+                    R.string.hide_notification_details, R.string.hide_widget_details)
+                R.string.notification_center, R.string.settings_notifications -> listOf(
+                    PlannedFeature.REPEAT.label, PlannedFeature.SNOOZE.label, PlannedFeature.QUIET_HOURS.label,
+                )
+                else -> emptyList()
+            }
+            val keywords = related.map { stringResource(it) }.joinToString(" ")
+            matchesMenu(query, "$title ${stringResource(entry.label)} $keywords")
+        }
+        if (visible.isNotEmpty()) {
+            found = true
+            if (entries.none { it.label == group }) SectionHeader(title)
+            Panel(compact = true) {
+                visible.forEach { entry ->
+                    SettingsRow(stringResource(entry.label), icon = entry.icon, onClick = entry.action)
+                }
+            }
+        }
+    }
+    if (!found && showEmpty) SupportingText(stringResource(R.string.cal_no_matches))
+}
 
 @Composable
 fun MoreScreen(
@@ -47,24 +94,36 @@ fun MoreScreen(
     onPlanner: () -> Unit,
     onAssistant: () -> Unit,
     onWidgets: () -> Unit,
+    onImport: () -> Unit,
+    onSemesters: () -> Unit,
+    onNotifications: () -> Unit,
+    onPrivacy: () -> Unit,
 ) {
-    ScreenContent {
-        Panel {
-            SettingsRow(stringResource(R.string.nav_settings), icon = R.drawable.ic_settings, onClick = onSettings)
-            SettingsRow(stringResource(R.string.settings_about), icon = R.drawable.ic_info, onClick = onAbout)
-        }
-        SettingsGroup(stringResource(R.string.settings_tools)) {
-            SettingsRow(stringResource(R.string.academic_planner), icon = R.drawable.ic_assignment, onClick = onPlanner)
-            SettingsRow(stringResource(R.string.unimate_assistant), icon = R.drawable.ic_unimate_brand, onClick = onAssistant)
-            SettingsRow(stringResource(R.string.home_widgets), icon = R.drawable.ic_home, onClick = onWidgets)
-        }
-        SettingsGroup(stringResource(R.string.settings_data)) {
-            SettingsRow(stringResource(R.string.backup_title), icon = R.drawable.ic_file) { onPlanned(PlannedFeature.BACKUP) }
-            SettingsRow(stringResource(R.string.export_title), icon = R.drawable.ic_reports) { onPlanned(PlannedFeature.EXPORTS) }
-        }
-        SettingsGroup(stringResource(R.string.settings_preview)) {
-            SettingsRow(stringResource(R.string.lecture_preview), icon = R.drawable.ic_bell, onClick = onWorkflow)
-        }
+    var query by rememberSaveable { mutableStateOf("") }
+    ScreenContent(compact = true) {
+        MenuSearch(query) { query = it }
+        MenuGroups(listOf(
+            R.string.settings_academic to listOf(
+                MenuEntry(R.string.action_import, R.drawable.ic_upload, onImport),
+                MenuEntry(R.string.semester_manage, R.drawable.ic_calendar, onSemesters),
+                MenuEntry(R.string.notification_center, R.drawable.ic_bell, onNotifications),
+            ),
+            R.string.settings_tools to listOf(
+                MenuEntry(R.string.academic_planner, R.drawable.ic_assignment, onPlanner),
+                MenuEntry(R.string.unimate_assistant, R.drawable.ic_quiz, onAssistant),
+                MenuEntry(R.string.home_widgets, R.drawable.ic_month_grid, onWidgets),
+            ),
+            R.string.settings_data to listOf(
+                MenuEntry(R.string.backup_title, R.drawable.ic_file) { onPlanned(PlannedFeature.BACKUP) },
+                MenuEntry(R.string.export_title, R.drawable.ic_reports) { onPlanned(PlannedFeature.EXPORTS) },
+                MenuEntry(R.string.privacy_title, R.drawable.ic_lock, onPrivacy),
+            ),
+            R.string.nav_settings to listOf(
+                MenuEntry(R.string.nav_settings, R.drawable.ic_settings, onSettings),
+                MenuEntry(R.string.settings_about, R.drawable.ic_info, onAbout),
+            ),
+            R.string.settings_preview to listOf(MenuEntry(R.string.lecture_preview, R.drawable.ic_lecture, onWorkflow)),
+        ), query)
     }
 }
 
@@ -82,50 +141,61 @@ fun SettingsScreen(
     onPrivacy: () -> Unit = {},
     onWidgets: () -> Unit = {},
     onAbout: () -> Unit = {},
+    onImport: () -> Unit = onTimetables,
+    onPlanner: (() -> Unit)? = null,
 ) {
-    ScreenContent {
-        Panel {
-            SettingsRow(stringResource(R.string.privacy_title), icon = R.drawable.ic_settings, onClick = onPrivacy)
-            SettingsRow(stringResource(R.string.backup_title), icon = R.drawable.ic_file) { onPlanned(PlannedFeature.BACKUP) }
-            SettingsRow(stringResource(R.string.export_title), icon = R.drawable.ic_reports) { onPlanned(PlannedFeature.EXPORTS) }
-            SettingsRow(stringResource(R.string.home_widgets), icon = R.drawable.ic_home, onClick = onWidgets)
-            SettingsRow(stringResource(R.string.settings_about), icon = R.drawable.ic_info, onClick = onAbout)
-        }
-        SettingsGroup(stringResource(R.string.settings_appearance)) {
-            Column(Modifier.selectableGroup()) {
-                ThemeMode.entries.forEach { mode ->
-                    val label = when (mode) {
-                        ThemeMode.SYSTEM -> R.string.theme_system
-                        ThemeMode.LIGHT -> R.string.theme_light
-                        ThemeMode.DARK -> R.string.theme_dark
-                    }
-                    RadioOption(stringResource(label), selected = mode == themeMode) { onThemeSelected(mode) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val appearance = stringResource(R.string.settings_appearance)
+    val language = stringResource(R.string.settings_language)
+    val modes = ThemeMode.entries.map { mode -> mode to stringResource(when (mode) {
+        ThemeMode.SYSTEM -> R.string.theme_system
+        ThemeMode.LIGHT -> R.string.theme_light
+        ThemeMode.DARK -> R.string.theme_dark
+    }) }.filter { matchesMenu(query, "$appearance ${it.second}") }
+    val showLanguage = matchesMenu(query, "$appearance $language")
+    ScreenContent(compact = true) {
+        MenuSearch(query) { query = it }
+        if (modes.isNotEmpty() || showLanguage) SettingsGroup(appearance) {
+            if (modes.isNotEmpty()) Column(Modifier.selectableGroup()) {
+                modes.forEach { (mode, label) ->
+                    RadioOption(label, selected = mode == themeMode) { onThemeSelected(mode) }
                 }
             }
             if (saveFailed) ErrorState(stringResource(R.string.theme_save_failed))
-            SectionDivider()
-            SettingsRow(
-                stringResource(R.string.settings_language), icon = R.drawable.ic_settings, onClick = onLanguage,
-            )
+            if (showLanguage) SettingsRow(language, icon = R.drawable.ic_language, onClick = onLanguage)
         }
-        if (onNotifications == null) NotificationSettingsGroup(onPlanned)
-        else Panel {
-            SettingsRow(stringResource(R.string.settings_notifications), icon = R.drawable.ic_bell, onClick = onNotifications)
+        if (onNotifications == null && matchesMenu(query, stringResource(R.string.settings_notifications))) {
+            NotificationSettingsGroup(onPlanned)
         }
-        SettingsGroup(stringResource(R.string.settings_academic)) {
-            SettingsRow(stringResource(R.string.settings_active_semester), icon = R.drawable.ic_calendar, onClick = onSemesters)
-            SettingsRow(stringResource(R.string.student_group), icon = R.drawable.ic_calendar, onClick = onTimetables)
-            if (onAttendanceTargets == null) PlannedRows(listOf(PlannedFeature.TARGET), R.drawable.ic_calendar, onPlanned)
-            else SettingsRow(stringResource(R.string.reports_target), icon = R.drawable.ic_reports, onClick = onAttendanceTargets)
-            SettingsRow(stringResource(R.string.semester_manage), icon = R.drawable.ic_calendar, onClick = onSemesters)
-            SettingsRow(stringResource(R.string.timetable_manage), icon = R.drawable.ic_settings, onClick = onTimetables)
-        }
+        MenuGroups(listOf(
+            R.string.settings_academic to listOfNotNull(
+                MenuEntry(R.string.action_import, R.drawable.ic_upload, onImport),
+                MenuEntry(R.string.settings_active_semester, R.drawable.ic_calendar, onSemesters),
+                MenuEntry(R.string.semester_manage, R.drawable.ic_calendar, onSemesters),
+                MenuEntry(R.string.student_group, R.drawable.ic_lecture, onTimetables),
+                MenuEntry(R.string.timetable_manage, R.drawable.ic_month_grid, onTimetables),
+                MenuEntry(R.string.reports_target, R.drawable.ic_reports, onAttendanceTargets ?: { onPlanned(PlannedFeature.TARGET) }),
+                onPlanner?.let { MenuEntry(R.string.academic_planner, R.drawable.ic_assignment, it) },
+            ),
+            R.string.settings_notifications to listOfNotNull(
+                onNotifications?.let { MenuEntry(R.string.settings_notifications, R.drawable.ic_bell, it) },
+            ),
+            R.string.settings_data to listOf(
+                MenuEntry(R.string.privacy_title, R.drawable.ic_lock, onPrivacy),
+                MenuEntry(R.string.backup_title, R.drawable.ic_file) { onPlanned(PlannedFeature.BACKUP) },
+                MenuEntry(R.string.export_title, R.drawable.ic_reports) { onPlanned(PlannedFeature.EXPORTS) },
+            ),
+            R.string.settings_tools to listOf(
+                MenuEntry(R.string.home_widgets, R.drawable.ic_month_grid, onWidgets),
+                MenuEntry(R.string.settings_about, R.drawable.ic_info, onAbout),
+            ),
+        ), query, showEmpty = modes.isEmpty() && !showLanguage &&
+            (onNotifications != null || !matchesMenu(query, stringResource(R.string.settings_notifications))))
     }
 }
-
 @Composable
 fun NotificationsScreen(onPlanned: (PlannedFeature) -> Unit) {
-    ScreenContent { NotificationSettingsGroup(onPlanned) }
+    ScreenContent(compact = true) { NotificationSettingsGroup(onPlanned) }
 }
 
 @Composable
@@ -165,8 +235,8 @@ private fun RadioOption(label: String, selected: Boolean, onClick: () -> Unit) {
 fun LanguageScreen(app: UniMateApplication) {
     val prefs by app.userPreferences.data.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
-    ScreenContent {
-        Panel {
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
             for ((code, label) in listOf("" to R.string.language_system,
                 "en" to R.string.settings_language_english, "si" to R.string.settings_language_sinhala)) {
                 RadioOption(stringResource(label), prefs?.get(appLanguage).orEmpty() == code) {
@@ -180,10 +250,10 @@ fun LanguageScreen(app: UniMateApplication) {
 
 @Composable
 fun PlannedFeatureScreen(feature: PlannedFeature) {
-    ScreenContent {
+    ScreenContent(compact = true) {
         InfoStrip(stringResource(feature.note))
         if (feature == PlannedFeature.REPEAT) {
-            Panel {
+            Panel(compact = true) {
                 SupportingText(stringResource(R.string.settings_repeat_30))
                 SupportingText(stringResource(R.string.settings_repeat_60))
             }
@@ -194,8 +264,8 @@ fun PlannedFeatureScreen(feature: PlannedFeature) {
 @Composable
 fun AboutScreen() {
     val uri = LocalUriHandler.current
-    ScreenContent {
-        Panel {
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
             Image(painterResource(R.drawable.ic_unimate_brand), null, Modifier.size(64.dp))
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
             SupportingText(stringResource(R.string.app_tagline))

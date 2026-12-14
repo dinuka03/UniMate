@@ -36,9 +36,9 @@ import com.unimate.app.ui.components.SupportingText
 
 @Composable
 fun LectureWorkflowScreen(onAvailability: () -> Unit, onActual: () -> Unit) {
-    ScreenContent {
+    ScreenContent(compact = true) {
         InfoStrip(stringResource(R.string.lecture_preview_notice))
-        Panel {
+        Panel(compact = true) {
             SettingsRow(stringResource(R.string.lecture_reminder), icon = R.drawable.ic_bell, onClick = onAvailability)
             SettingsRow(stringResource(R.string.lecture_actual), icon = R.drawable.ic_check, onClick = onActual)
         }
@@ -52,7 +52,7 @@ fun LectureConfirmationScreen(
     finish: () -> Unit,
     lecture: LectureDisplay? = null,
 ) {
-    ScreenContent {
+    ScreenContent(compact = true) {
         if (lecture != null) LectureCard(lecture)
         InfoStrip(stringResource(R.string.lecture_preview_notice))
         when (step) {
@@ -83,13 +83,13 @@ fun LectureConfirmationScreen(
             LectureStep.ACTUAL_ABSENCE -> ReasonPanel(R.string.lecture_absence_after_question, absenceReasons) {
                 advance(LectureStep.COMPLETE)
             }
-            LectureStep.PENDING -> Panel {
+            LectureStep.PENDING -> Panel(compact = true) {
                 SectionHeader(stringResource(R.string.stat_pending))
                 SupportingText(stringResource(R.string.lecture_pending_body))
                 PrimaryButton(stringResource(R.string.action_done), finish, Modifier.fillMaxWidth())
             }
             LectureStep.REMIND_LATER -> RemindLaterPanel { advance(LectureStep.PENDING) }
-            LectureStep.COMPLETE -> Panel {
+            LectureStep.COMPLETE -> Panel(compact = true) {
                 SectionHeader(stringResource(R.string.lecture_preview_complete))
                 SupportingText(stringResource(R.string.lecture_preview_saved_body))
                 PrimaryButton(stringResource(R.string.action_done), finish, Modifier.fillMaxWidth())
@@ -100,7 +100,7 @@ fun LectureConfirmationScreen(
 
 @Composable
 private fun QuestionPanel(question: Int, yes: Int, no: Int, onAnswer: (Boolean) -> Unit) {
-    Panel {
+    Panel(compact = true) {
         SectionHeader(stringResource(question))
         PrimaryButton(stringResource(yes), { onAnswer(true) }, Modifier.fillMaxWidth(), R.drawable.ic_check)
         SecondaryButton(stringResource(no), { onAnswer(false) }, Modifier.fillMaxWidth(), R.drawable.ic_close)
@@ -116,7 +116,7 @@ private fun PendingActions(advance: (LectureStep) -> Unit) {
 @Composable
 private fun RemindLaterPanel(onContinue: () -> Unit) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    Panel {
+    Panel(compact = true) {
         SectionHeader(stringResource(R.string.lecture_remind_later))
         SupportingText(stringResource(R.string.lecture_reminder_body))
         PrimaryButton(stringResource(R.string.action_continue), { confirming = true }, Modifier.fillMaxWidth())
@@ -136,7 +136,7 @@ private fun RemindLaterPanel(onContinue: () -> Unit) {
 private fun ReasonPanel(question: Int, reasons: List<ConfirmationReason>, onSave: () -> Unit) {
     var selection by rememberSaveable { mutableStateOf<ConfirmationReason?>(null) }
     var detail by rememberSaveable { mutableStateOf("") }
-    Panel {
+    Panel(compact = true) {
         SectionHeader(stringResource(question))
         Column(Modifier.selectableGroup()) {
             reasons.forEach { reason ->

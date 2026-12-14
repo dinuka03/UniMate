@@ -25,6 +25,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.unimate.app.UniMateApplication
 import com.unimate.app.data.local.userPreferences
 import com.unimate.app.ui.components.Panel
+import com.unimate.app.ui.components.ActionRow
+import com.unimate.app.ui.components.PrimaryButton
+import com.unimate.app.ui.components.SecondaryButton
+import com.unimate.app.ui.components.SectionHeader
 import com.unimate.app.ui.components.ScreenContent
 import java.io.File
 import java.text.DateFormat
@@ -113,22 +117,62 @@ fun BackupScreen(app: UniMateApplication) {
             repo.backup(secret).also { withContext(Dispatchers.IO) { readArchive(it, secret) } }
         } finally { secret?.fill('\u0000'); password = "" }
     }
-    ScreenContent {
-        Panel {
-            Text(stringResource(R.string.create_backup), style = MaterialTheme.typography.titleLarge)
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
+            SectionHeader(stringResource(R.string.create_backup))
             Text(stringResource(R.string.signature_backup_content))
             val lastBackup = prefs?.get(repo.lastSuccess)?.let { dateTime.format(Date(it)) } ?: stringResource(R.string.ui_none)
             Text(stringResource(R.string.backup_last_success, lastBackup))
             Text(stringResource(R.string.backup_encryption_guidance))
-            OutlinedTextField(password, { password = it.take(128) }, label = { Text(stringResource(R.string.backup_password)) },
+            OutlinedTextField(password, { password = it.take(128) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.backup_password)) },
                 singleLine = true, visualTransformation = PasswordVisualTransformation())
-            Button(enabled = !busy, onClick = { operate { payload = createBytes(); create.launch(exportName) } }) { Text(stringResource(R.string.save_backup)) }
-            OutlinedButton(enabled = !busy, onClick = { operate {
-                shareDocument(context, exportName, "application/octet-stream", createBytes())
-            } }) { Text(stringResource(R.string.share_backup)) }
+            ActionRow {
+                PrimaryButton(stringResource(R.string.save_backup), { operate { payload = createBytes(); create.launch(exportName) } },
+                    icon = R.drawable.ic_file, enabled = !busy)
+                SecondaryButton(stringResource(R.string.share_backup), { operate {
+                    shareDocument(context, exportName, "application/octet-stream", createBytes())
+                } }, enabled = !busy)
+            }
         }
-        Panel {
-            Text(stringResource(R.string.automatic_backups), style = MaterialTheme.typography.titleLarge)
+        Panel(compact = true) {
+            SectionHeader(stringResource(R.string.restore_backup))
+            PrimaryButton(stringResource(R.string.choose_backup), { open.launch(arrayOf("*/*")) },
+                icon = R.drawable.ic_upload, enabled = !busy)
+            OutlinedButton(enabled = !busy, onClick = { operate {
+                val recovery = withContext(Dispatchers.IO) {
+                    repo.directory.listFiles().orEmpty().filter { it.name.matches(Regex("recovery-\\d+\\.unimatebackup")) }
+                        .maxByOrNull { it.name }?.readBytes()
+                }
+                if (recovery == null) message = context.getString(R.string.release_ui_no_recovery_backup_is_available)
+                else { payload = recovery; create.launch("UniMate-recovery-${LocalDate.now()}.unimatebackup") }
+            } }) { Text(stringResource(R.string.export_recovery)) }
+            selected?.let { source ->
+                OutlinedTextField(restoredPassword, { restoredPassword = it.take(128) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.restore_password)) },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation())
+                OutlinedButton(enabled = !busy, onClick = { operate {
+                    validated = null
+                    val secret = restoredPassword.takeIf(String::isNotEmpty)?.toCharArray()
+                    try {
+                        val bytes = withContext(Dispatchers.IO) {
+                            requireNotNull(context.contentResolver.openInputStream(source)).use { it.readBounded() }
+                        }
+                        validated = repo.validate(bytes, secret)
+                        current = repo.currentCounts()
+                    } finally { secret?.fill('\u0000'); restoredPassword = "" }
+                } }) { Text(stringResource(R.string.validate_backup)) }
+            }
+            validated?.let { result ->
+                val created = dateTime.format(Date(result.created))
+                Text(stringResource(R.string.backup_created, created))
+                result.counts.forEach { (name, count) ->
+                    Text(if (name == SignatureHistoryTable) stringResource(R.string.signature_backup_counts, current[name] ?: 0, count)
+                        else stringResource(R.string.backup_compare_count, stringResource(backupTableLabel(name)), current[name] ?: 0, count))
+                }
+                Button(enabled = !busy, onClick = { confirmed = true }) { Text(stringResource(R.string.replace_current)) }
+            }
+        }
+        Panel(compact = true) {
+            SectionHeader(stringResource(R.string.automatic_backups))
             if (scheduleFailed) Text(stringResource(R.string.backup_automatic_schedule_failed))
             Text(stringResource(R.string.backup_automatic_storage))
             FlowRow {
@@ -158,42 +202,6 @@ fun BackupScreen(app: UniMateApplication) {
                 if (latest == null) message = context.getString(R.string.release_ui_no_automatic_backup_is_available)
                 else { payload = latest; create.launch(exportName) }
             } }) { Text(stringResource(R.string.export_latest_backup)) }
-        }
-        Panel {
-            Text(stringResource(R.string.restore_backup), style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(enabled = !busy, onClick = { operate {
-                val recovery = withContext(Dispatchers.IO) {
-                    repo.directory.listFiles().orEmpty().filter { it.name.matches(Regex("recovery-\\d+\\.unimatebackup")) }
-                        .maxByOrNull { it.name }?.readBytes()
-                }
-                if (recovery == null) message = context.getString(R.string.release_ui_no_recovery_backup_is_available)
-                else { payload = recovery; create.launch("UniMate-recovery-${LocalDate.now()}.unimatebackup") }
-            } }) { Text(stringResource(R.string.export_recovery)) }
-            Button(enabled = !busy, onClick = { open.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.choose_backup)) }
-            selected?.let { source ->
-                OutlinedTextField(restoredPassword, { restoredPassword = it.take(128) }, label = { Text(stringResource(R.string.restore_password)) },
-                    singleLine = true, visualTransformation = PasswordVisualTransformation())
-                OutlinedButton(enabled = !busy, onClick = { operate {
-                    validated = null
-                    val secret = restoredPassword.takeIf(String::isNotEmpty)?.toCharArray()
-                    try {
-                        val bytes = withContext(Dispatchers.IO) {
-                            requireNotNull(context.contentResolver.openInputStream(source)).use { it.readBounded() }
-                        }
-                        validated = repo.validate(bytes, secret)
-                        current = repo.currentCounts()
-                    } finally { secret?.fill('\u0000'); restoredPassword = "" }
-                } }) { Text(stringResource(R.string.validate_backup)) }
-            }
-            validated?.let { result ->
-                val created = dateTime.format(Date(result.created))
-                Text(stringResource(R.string.backup_created, created))
-                result.counts.forEach { (name, count) ->
-                    Text(if (name == SignatureHistoryTable) stringResource(R.string.signature_backup_counts, current[name] ?: 0, count)
-                        else stringResource(R.string.backup_compare_count, stringResource(backupTableLabel(name)), current[name] ?: 0, count))
-                }
-                Button(enabled = !busy, onClick = { confirmed = true }) { Text(stringResource(R.string.replace_current)) }
-            }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (message.isNotBlank()) Text(message)

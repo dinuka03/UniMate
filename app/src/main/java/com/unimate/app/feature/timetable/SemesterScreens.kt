@@ -49,7 +49,7 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
         var versions by remember(sem.id) { mutableStateOf(emptyList<VersionEntity>()) }
         LaunchedEffect(sem.id) { versions = model.repository.versions(sem.id) }
         var selected by rememberSaveable(sem.id) { mutableStateOf(sem.start ?: LocalDate.now().toString()) }
-        ScreenContent {
+        ScreenContent(compact = true) {
             SectionHeader(sem.name)
             SupportingText("${sem.start.orEmpty()} – ${sem.end.orEmpty()} · ${sem.zone.orEmpty()}")
             DateField(stringResource(R.string.ui_view_schedule_on),date(selected),{selected=it.toString()})
@@ -57,7 +57,7 @@ fun SemesterManagementScreen(model: ScheduleViewModel,onImport: ()->Unit,openEdi
             if(day.isEmpty()) SupportingText(stringResource(R.string.qa_no_lectures_on_this_date))
             day.forEach { LectureCard(it.display(context.resources)) }
             SectionHeader(stringResource(R.string.qa_version_history))
-            versions.forEach { v -> Panel {
+            versions.forEach { v -> Panel(compact = true) {
                 SectionHeader(v.label.ifBlank { stringResource(R.string.timetable_version_number, v.id) })
                 SupportingText(stringResource(R.string.timetable_version_effective, v.effective,
                     v.source.ifBlank { stringResource(R.string.ui_manual_entry) }))
@@ -112,7 +112,7 @@ fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit,
                 }
             })
     }
-    ScreenContent {
+    ScreenContent(compact = true) {
         LectureCard(entry.display(context.resources))
         DetailRow(stringResource(R.string.record_date),friendlyDate(entry.day))
         DetailRow(stringResource(R.string.ui_recurrence),stringResource(rule.cycle.label))
@@ -121,7 +121,7 @@ fun ScheduledDetails(model: ScheduleViewModel,id: String?,close: ()->Unit,
         if(rule.credits.isNotBlank()) DetailRow(stringResource(R.string.ui_credits),rule.credits)
         if(LocalDate.parse(entry.row.originalDay)>=LocalDate.now(model.zone())) {
             if(!editing) SecondaryButton(stringResource(R.string.qa_change_reschedule_or_cancel),{editing=true})
-            else Panel {
+            else Panel(compact = true) {
                 DateField(stringResource(R.string.ui_lecture_date),date(day),{day=it.toString()})
                 Field(stringResource(R.string.ui_start_hh_mm),start){start=it}
                 Field(stringResource(R.string.ui_end_hh_mm),end){end=it}

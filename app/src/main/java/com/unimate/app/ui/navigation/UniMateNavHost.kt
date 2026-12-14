@@ -455,7 +455,14 @@ fun UniMateNavHost(
             screen(Destination.MORE) {
                 MoreScreen({ open(Destination.SETTINGS) }, { open(Destination.WORKFLOW) }, { open(Destination.ABOUT) }, planned,
                     onPlanner = { plannerView = TaskView.All; open(Destination.ACADEMIC_PLANNER) },
-                    onAssistant = { open(Destination.ASSISTANT) }, onWidgets = { open(Destination.WIDGETS) })
+                    onAssistant = { open(Destination.ASSISTANT) }, onWidgets = { open(Destination.WIDGETS) },
+                    onImport = openImport, onSemesters = { open(Destination.SEMESTERS) },
+                    onNotifications = {
+                        reminderOccurrence = null
+                        reminderNavigation = null
+                        open(Destination.NOTIFICATION_CENTER)
+                    },
+                    onPrivacy = { open(Destination.PRIVACY) })
             }
             screen(Destination.ACADEMIC_PLANNER) {
                 productivity?.let { app ->
@@ -496,7 +503,8 @@ fun UniMateNavHost(
                     onNotifications = if (currentReminders != null) {{ open(Destination.NOTIFICATIONS) }} else null,
                     onAttendanceTargets = if (analytics != null) {{ openTool(Destination.ATTENDANCE_TARGETS,null,null) }} else null,
                     onPrivacy = { open(Destination.PRIVACY) }, onWidgets = { open(Destination.WIDGETS) },
-                    onAbout = { open(Destination.ABOUT) },
+                    onAbout = { open(Destination.ABOUT) }, onImport = openImport,
+                    onPlanner = { plannerView = TaskView.All; open(Destination.ACADEMIC_PLANNER) },
                 )
             }
             screen(Destination.NOTIFICATIONS) {

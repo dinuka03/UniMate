@@ -17,6 +17,10 @@ import com.unimate.app.feature.calendar.EventTimeField
 import com.unimate.app.feature.calendar.localizedTime
 import com.unimate.app.feature.calendar.style
 import com.unimate.app.ui.components.DateField
+import com.unimate.app.ui.components.CompactAction
+import com.unimate.app.ui.components.SecondaryButton
+import com.unimate.app.ui.components.UniIcon
+import com.unimate.app.ui.components.IconTile
 import com.unimate.app.ui.components.Panel
 import com.unimate.app.ui.components.ScreenContent
 import com.unimate.app.ui.components.friendlyDate
@@ -81,6 +85,7 @@ fun AcademicPlanner(repository: CalendarRepository, terms: List<SemesterEntity>,
     var module by rememberSaveable { mutableStateOf<Long?>(null) }
     var priority by rememberSaveable { mutableStateOf<TaskPriority?>(null) }
     var status by rememberSaveable { mutableStateOf<TaskStatus?>(null) }
+    var filters by rememberSaveable { mutableStateOf(false) }
     var now by remember { mutableStateOf(Instant.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -98,41 +103,55 @@ fun AcademicPlanner(repository: CalendarRepository, terms: List<SemesterEntity>,
             listOf(event.details.title, event.details.description, task.notes,
                 modules.find { it.moduleId == task.moduleId }?.code.orEmpty()).any { it.contains(search.trim(), true) }
     }
-    ScreenContent {
-        Button(onClick = add) { Text(stringResource(R.string.planner_add_task)) }
+    ScreenContent(compact = true) {
+        CompactAction(stringResource(R.string.planner_add_task), R.drawable.ic_add, add, Modifier.fillMaxWidth())
         if (tasks != null) {
             Text(stringResource(R.string.planner_completed_count, scoped.count { it.task?.status == TaskStatus.Completed }, scoped.size),
-                style = MaterialTheme.typography.titleMedium)
+                style = MaterialTheme.typography.labelLarge)
         }
-        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.planner_search)) }, singleLine = true)
+        OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.planner_search)) },
+            singleLine = true, leadingIcon = { UniIcon(R.drawable.ic_search) })
         Choice(stringResource(R.string.planner_view), view, TaskView.entries, { stringResource(it.label) }) { view = it }
-        Choice(stringResource(R.string.release_ui_semester), term, listOf(null) + terms.map { it.id }, { id -> terms.find { it.id == id }?.name ?: stringResource(R.string.ui_all) }) {
-            term = it
-            module = null
+        val activeFilters = listOf(term, module, priority, status).count { it != null }
+        val filterLabel = stringResource(R.string.records_filters)
+        SecondaryButton(if (activeFilters == 0) filterLabel else "$filterLabel · $activeFilters",
+            { filters = !filters }, icon = R.drawable.ic_filter)
+        if (filters) Panel(compact = true) {
+            Choice(stringResource(R.string.release_ui_semester), term, listOf(null) + terms.map { it.id }, { id -> terms.find { it.id == id }?.name ?: stringResource(R.string.ui_all) }) {
+                term = it
+                module = null
+            }
+            val available = modules.filter { term == null || it.semesterId == term }
+            Choice(stringResource(R.string.signature_export_module), module, listOf(null) + available.map { it.moduleId }, { id ->
+                val row = modules.find { it.moduleId == id }
+                row?.let { if (term == null) "${it.code} · ${terms.find { term -> term.id == it.semesterId }?.name.orEmpty()}" else it.code }
+                    ?: stringResource(R.string.ui_all)
+            }) { module = it }
+            Choice(stringResource(R.string.ui_priority), priority, listOf(null) + TaskPriority.entries,
+                { stringResource(it?.label ?: R.string.ui_all) }) { priority = it }
+            Choice(stringResource(R.string.cal_status), status, listOf(null) + TaskStatus.entries,
+                { stringResource(it?.label ?: R.string.ui_all) }) { status = it }
+            if (activeFilters > 0) SecondaryButton(stringResource(R.string.action_clear), {
+                term = null; module = null; priority = null; status = null
+            })
         }
-        val available = modules.filter { term == null || it.semesterId == term }
-        Choice(stringResource(R.string.signature_export_module), module, listOf(null) + available.map { it.moduleId }, { id ->
-            val row = modules.find { it.moduleId == id }
-            row?.let { if (term == null) "${it.code} · ${terms.find { term -> term.id == it.semesterId }?.name.orEmpty()}" else it.code }
-                ?: stringResource(R.string.ui_all)
-        }) { module = it }
-        Choice(stringResource(R.string.ui_priority), priority, listOf(null) + TaskPriority.entries,
-            { stringResource(it?.label ?: R.string.ui_all) }) { priority = it }
-        Choice(stringResource(R.string.cal_status), status, listOf(null) + TaskStatus.entries,
-            { stringResource(it?.label ?: R.string.ui_all) }) { status = it }
         if (tasks == null) Text(stringResource(R.string.release_ui_loading_tasks))
         else if (rows.isEmpty()) Text(if (tasks.orEmpty().isEmpty()) stringResource(R.string.ui_add_a_task_to_start_planning) else stringResource(R.string.ui_no_tasks_match_these_filters))
         rows.forEach { event ->
             Card(onClick = { open(event.id) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(event.details.title, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(event.details.category.style.label))
-                    val taskStatus = event.taskStatus(taskNow(terms, event.details.semesterId, now))
-                    Text(listOfNotNull(friendlyDate(event.due.toLocalDate(), java.time.format.FormatStyle.MEDIUM),
-                        localizedTime(event.due.toLocalTime()), taskStatus?.let { stringResource(it.label) }).joinToString(" · "))
-                    Text(listOfNotNull(modules.find { it.moduleId == event.task?.moduleId }?.code,
-                        event.task?.let { stringResource(it.priority.label) })
-                        .joinToString(" · "))
+                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IconTile(event.details.category.style.icon)
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(event.details.title, style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(event.details.category.style.label), style = MaterialTheme.typography.labelMedium)
+                        val taskStatus = event.taskStatus(taskNow(terms, event.details.semesterId, now))
+                        Text(listOfNotNull(friendlyDate(event.due.toLocalDate(), java.time.format.FormatStyle.MEDIUM),
+                            localizedTime(event.due.toLocalTime()), taskStatus?.let { stringResource(it.label) }).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall)
+                        val metadata = listOfNotNull(modules.find { it.moduleId == event.task?.moduleId }?.code,
+                            event.task?.let { stringResource(it.priority.label) })
+                        if (metadata.isNotEmpty()) Text(metadata.joinToString(" · "), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -150,7 +169,7 @@ fun AcademicTaskScreen(repository: CalendarRepository, terms: List<SemesterEntit
     val item by remember(repository, id) { repository.observeEvent(id) }.collectAsStateWithLifecycle(null)
     val event = item
     if (event?.task == null) {
-        ScreenContent { Text(stringResource(R.string.release_ui_academic_task_unavailable)) }
+        ScreenContent(compact = true) { Text(stringResource(R.string.release_ui_academic_task_unavailable)) }
         return
     }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -172,8 +191,8 @@ fun AcademicTaskScreen(repository: CalendarRepository, terms: List<SemesterEntit
             finally { busy = false }
         }
     }
-    ScreenContent {
-        Panel {
+    ScreenContent(compact = true) {
+        Panel(compact = true) {
             Text(event.details.title, style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(event.details.category.style.label))
             val dateStyle = java.time.format.FormatStyle.MEDIUM
@@ -241,7 +260,7 @@ private fun TaskEditor(repository: CalendarRepository, terms: List<SemesterEntit
     val endDate = LocalDate.ofEpochDay(endDay)
     val start = LocalTime.ofSecondOfDay(starts.toLong())
     val end = LocalTime.ofSecondOfDay(ends.toLong())
-    ScreenContent {
+    ScreenContent(compact = true) {
         OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.release_ui_title)) }, singleLine = true)
         Choice(stringResource(R.string.cal_category), category, academicTaskCategories, { stringResource(it.style.label) }) { category = it }
         Choice(stringResource(R.string.release_ui_semester), term, listOf(null) + terms.map { it.id }, { id -> terms.find { it.id == id }?.name ?: stringResource(R.string.ui_none) }) {

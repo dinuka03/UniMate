@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="menu_search">Search features and settings</string>
+    <string name="import_step_details">1 of 2 · Semester and source</string>
+    <string name="import_step_review">2 of 2 · Review and activate</string>
+    <string name="import_validation_title">Validation summary</string>
+    <string name="import_ready">Ready to review and activate</string>
+    <string name="import_fix_session">Fix %1$s</string>
+    <string name="import_cycle_preview">Alternating dates · %1$s</string>
+    <string name="import_cycle_needs_date">Choose a date this session actually occurs to preview its alternating weeks.</string>
+    <string name="import_cycle_no_dates">No occurrences in this semester</string>
+    <string name="security_device_fallback">Device authentication is available at unlock when a screen lock is set in Android.</string>
     <string name="home_attendance_today">Today’s attendance</string>
     <string name="record_signature_value">Signature · %1$s</string>
     <string name="signature_confirmed_count">Confirmed signatures</string>

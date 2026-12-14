@@ -15,6 +15,12 @@ import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.ScheduleRepository
 import com.unimate.app.feature.timetable.*
+import com.unimate.app.domain.timetable.Cycle
+import com.unimate.app.domain.timetable.SessionRule
+import com.unimate.app.ui.theme.UniMateTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -134,6 +140,38 @@ class TimetableImportAcceptanceTest {
             val rows = repository.schedule(repository.semesters.first().single().id).first()
             assertEquals(4, rows.size)
             assertTrue(rows.all { it.rule.code == "QA1234" })
+        }
+    }
+
+    @Test fun fortnightlyReviewLinksToInvalidSessionAndPreviewsOnlyChosenPhase() {
+        val anchor = LocalDate.of(2030, 1, 14)
+        val formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+            .withLocale(context.resources.configuration.locales[0])
+        model.draft = model.draft.copy(name = "Fortnightly fixture", start = "2030-01-01", end = "2030-01-31",
+            rules = listOf(SessionRule(code = "CS2400", groupName = "G2", weekday = anchor.dayOfWeek.value,
+                start = "09:00", end = "10:00", cycle = Cycle.Fortnightly)))
+        compose.setContent { UniMateTheme(false) { ImportPreviewScreen(model, {}, {}) } }
+        button(R.string.import_validation_title).assertIsDisplayed()
+        button(R.string.qa_review_and_activate).assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(R.string.import_fix_session, "CS2400 · G2 · 09:00"))
+            .performScrollTo().performClick()
+        button(R.string.import_cycle_needs_date).assertExists()
+        compose.onNodeWithText(anchor.format(formatter)).performScrollTo().performClick()
+        val dates = listOf(anchor, anchor.plusWeeks(2)).joinToString(" · ") { it.format(formatter) }
+        val preview = context.getString(R.string.import_cycle_preview, dates)
+        compose.onNodeWithText(preview).assertExists()
+        click(R.string.qa_save_draft_session)
+        compose.onNodeWithText(preview).assertExists()
+        button(R.string.qa_review_and_activate).assertIsEnabled()
+        assertEquals(anchor.toString(), model.draft.rules.single().anchor)
+        compose.waitForIdle()
+        val screenshot = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        try {
+            context.cacheDir.resolve("import-review-light.png").outputStream().use {
+                check(screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+            }
+        } finally {
+            screenshot.recycle()
         }
     }
 }

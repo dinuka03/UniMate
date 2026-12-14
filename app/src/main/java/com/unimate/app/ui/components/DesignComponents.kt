@@ -319,13 +319,16 @@ fun InfoStrip(message: String) {
 fun SettingsRow(title: String, detail: String? = null, @DrawableRes icon: Int, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconTile(icon)
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer) {
+                UniIcon(icon, Modifier.padding(7.dp).size(18.dp))
+            }
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 if (detail != null) SupportingText(detail)
             }
             UniIcon(R.drawable.ic_chevron, Modifier.size(18.dp))
@@ -357,6 +360,14 @@ internal fun MetricStrip(vararg entries: Pair<String, String>) {
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ActionRow(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        content()
     }
 }
 
@@ -413,7 +424,7 @@ fun ConfirmationDialog(title: String, detail: String, action: String, onDismiss:
 @Composable
 fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     SectionHeader(title)
-    Panel {
+    Panel(compact = true) {
         content()
     }
 }

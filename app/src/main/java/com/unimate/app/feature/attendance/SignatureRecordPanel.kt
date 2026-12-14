@@ -1,5 +1,7 @@
 package com.unimate.app.feature.attendance
 
+import com.unimate.app.ui.components.ActionRow
+
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -81,11 +83,18 @@ internal fun SignatureChoices(enabled: Boolean, current: SignatureStatus? = null
         SignatureStatus.NOT_SIGNED to R.string.signature_no,
         SignatureStatus.NOT_APPLICABLE to R.string.signature_not_applicable,
     )
-    choices.forEach { (status, label) ->
-        SecondaryButton(stringResource(label), { onSelect(status) }, enabled = enabled && current != status)
-    }
-    if (current != null && current != SignatureStatus.PENDING) {
-        SecondaryButton(stringResource(R.string.signature_reopen), { onSelect(SignatureStatus.PENDING) }, enabled = enabled)
+    ActionRow {
+        choices.forEach { (status, label) ->
+            val icon = when (status) {
+                SignatureStatus.SIGNED -> R.drawable.ic_check
+                SignatureStatus.NOT_SIGNED -> R.drawable.ic_close
+                else -> null
+            }
+            SecondaryButton(stringResource(label), { onSelect(status) }, icon = icon, enabled = enabled && current != status)
+        }
+        if (current != null && current != SignatureStatus.PENDING) {
+            SecondaryButton(stringResource(R.string.signature_reopen), { onSelect(SignatureStatus.PENDING) }, enabled = enabled)
+        }
     }
 }
 

@@ -87,10 +87,14 @@ data class ScheduleDraft(
         val selected = rules.filter { it.included }
         if (selected.any { it.cycle == Cycle.Once && date(it.anchor)?.let { day -> day !in first..last } == true })
             return "Choose one-time lecture dates within the semester."
-        if (selected.groupBy { it.copy(ruleId = "", code = it.code.trim().uppercase()) }.any { it.value.size > 1 })
+        if (duplicateRules().isNotEmpty())
             return "Remove or exclude duplicate sessions before activating."
         return rules.firstNotNullOfOrNull { r -> if (r.included) r.problem()?.let { "${r.code}: $it" } else null }
     }
+
+    internal fun duplicateRules(): List<SessionRule> = rules.filter { it.included }
+        .groupBy { it.copy(ruleId = "", code = it.code.trim().uppercase()) }
+        .values.filter { it.size > 1 }.flatten()
 }
 
 data class Changes(val added: List<SessionRule>, val removed: List<SessionRule>, val modified: List<SessionRule>)

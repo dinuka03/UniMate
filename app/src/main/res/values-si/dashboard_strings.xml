@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="menu_search">විශේෂාංග සහ සැකසුම් සොයන්න</string>
+    <string name="import_step_details">පියවර 1 / 2 · අධ්‍යයන වාරය සහ මූලාශ්‍රය</string>
+    <string name="import_step_review">පියවර 2 / 2 · සමාලෝචනය කර සක්‍රිය කරන්න</string>
+    <string name="import_validation_title">වලංගුතා සාරාංශය</string>
+    <string name="import_ready">සමාලෝචනය කර සක්‍රිය කිරීමට සූදානම්</string>
+    <string name="import_fix_session">%1$s නිවැරදි කරන්න</string>
+    <string name="import_cycle_preview">විකල්ප සතිවල දින · %1$s</string>
+    <string name="import_cycle_needs_date">විකල්ප සති පෙරදසුන සඳහා සැසිය සැබැවින්ම පැවැත්වෙන දිනයක් තෝරන්න.</string>
+    <string name="import_cycle_no_dates">මෙම අධ්‍යයන වාරයේ සැසි දින නැත</string>
+    <string name="security_device_fallback">Android තිර අගුලක් සකසා ඇත්නම් අගුල හැරීමේදී උපාංග සත්‍යාපනය භාවිත කළ හැක.</string>
     <string name="home_attendance_today">අද පැමිණීම</string>
     <string name="record_signature_value">අත්සන · %1$s</string>
     <string name="signature_confirmed_count">තහවුරු කළ අත්සන්</string>
