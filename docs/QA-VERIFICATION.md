@@ -1,5 +1,13 @@
 # Phase 09 QA verification
 
+## Phase 11-D.2 signed APK and phone backup acceptance
+
+The replacement-signed v1.0.0 APK is 2,697,059 bytes. Its SHA-256 is `93F742F2B5F58ECB4EF272929D001FEC201520ED2F1583A98FCBA19B09C96EA2`. Signature schemes v2 and v3 passed with certificate SHA-256 `86856f9b28d5d582820ade0c47f26ce4108a83df7c603e755ae43ab7bb397151`. Alignment passed. The manifest reports `com.unimate.app`, version 1.0.0, code 11, minimum API 26 and target API 35. It omits Internet and network-state permissions. The private PDF and signing material are absent from the APK.
+
+The exact signed APK installed on the disposable API 35 AVD `UniMatePhase11Api35`. With no default network, it cold-launched in 3,761 ms of Android activity time. Onboarding, Home, Timetable, Calendar, Records, Reports, More and Backup and restore opened. These are emulator smoke results. The physical phone was outside the test scope.
+
+Both phone backup copies matched their source checksums. The plain backup passed Validate backup and Replace current data on the clean install. A fresh app export matched the source semester, timetable, attendance, signature, Calendar and Planner data and supported preferences. The test app was cleared before opening the encrypted backup. Acceptance evidence records only aggregate results.
+
 ## Phase 11-D.1 final regression and v1.0.0 update
 
 The candidate continues from `30af961` and uses version `1.0.0` with version code 11, package `com.unimate.app`, and Room schema 7. The connected run targets the disposable Phase 11 API 35 emulator with airplane mode on, Wi-Fi disabled, and no default network.
