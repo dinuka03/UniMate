@@ -1,5 +1,13 @@
 # Phase 09 QA verification
 
+## Task 10-A.3 signed APK smoke test
+
+On 14 December 2026 the owner-signed `release/UniMate.apk` installed on the existing API 35 emulator. The APK measured 2,672,371 bytes. Its file SHA-256 was `F58861F8B5E2A98F1B43A3780701945CB54C80B45A284578EC7EFC2ADBD8A5AE`.
+
+APK signature schemes v2 and v3 verified with the expected permanent certificate. Alignment passed. The manifest reported `com.unimate.app`, version `0.9.0`, version code 10, minimum API 26 and target API 35, with no Internet permission. The 190 ZIP entries passed the private PDF and signing-material checks.
+
+With Wi-Fi disabled and no default network, onboarding opened timetable import. Timetable, Calendar, attendance Records, signature Reports and report export screens opened. **Save backup** opened Android’s document picker. The smoke test cancelled the backup save and inspected the export screen. Relaunch returned to Home with onboarding complete. A clean offline cold launch reported 1,614 ms Android activity time. An earlier cold launch reported 1,840 ms with a transient System UI dialog. These are emulator observations. Physical-device startup and same-signer upgrade remain unverified.
+
 ## Task 09.2-D final regression and release readiness
 
 Verification started from `7aff7f8` on `feature/final-acceptance` using the installed SDK, cached Gradle dependencies and the existing UniMate API 35 emulator. Tasks 09.2-A through 09.2-C supply the earlier manual acceptance evidence.

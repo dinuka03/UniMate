@@ -30,8 +30,12 @@ Phases 09 through 09.2 cover verification of the unsigned release candidate. Per
 - [x] Review the 20 Task 09.2-D lint warnings. Six are repeated Lifecycle dependency update notices, 13 concern quantity wording and one concerns an API 26 icon qualifier at minimum API 26. None reports a signing vulnerability or a platform compatibility failure. [AndroidX Lifecycle release notes](https://developer.android.com/jetpack/androidx/releases/lifecycle)
 - [ ] Complete the remaining transitive dependency advisory review before distribution.
 - [x] Prepare credential-free release signing and a data-preserving upgrade test plan. [Signing runbook](RELEASE-SIGNING.md)
-- [ ] Confirm the existing signing identity with the owner or obtain separate approval for key creation. Verify the signed APK and same-signer upgrade on a disposable device.
-- [ ] Measure and verify the permanently signed artifact in Phase 10 against the 15,000,000-byte release target.
+- [x] Owner generated and verified the permanent release key and local recovery copy.
+- [ ] Store and verify a separate physical-media recovery copy.
+- [x] Task 10-A.3 `assembleRelease` passed. The optimized unsigned APK is 2,649,880 bytes and passed alignment, package, offline permission and private PDF checks.
+- [x] Verify the signed APK and offline smoke test on API 35. [Signed APK QA](QA-VERIFICATION.md#task-10-a3-signed-apk-smoke-test)
+- [ ] Verify a same-signer upgrade and representative-device release startup.
+- [x] Measure and verify the permanently signed personal-use APK at 2,672,371 bytes against the 15,000,000-byte target.
 
 Phase 08 and Phase 09 release acceptance remains open. The matrix includes results from Tasks 09.2-A through 09.2-D and tracks the outstanding device and workflow coverage.
 
