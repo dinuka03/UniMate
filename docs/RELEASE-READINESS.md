@@ -7,6 +7,7 @@ Phases 09 through 09.2 cover verification of the unsigned release candidate. Per
 - [ ] Verify remediation of the historical GitHub exposure, including relevant commit and cached access, forks, clones and local history. The live productivity branch now points to the audited clean tip. [Earlier privacy audit and remediation plan](PRIVACY-AUDIT.md)
 - [x] Run all six Gradle tasks on the Phase 09.1 completion build and record exact APK sizes. [Phase 09.1-E QA verification](QA-VERIFICATION.md#phase-091-e-final-regression)
 - [x] Pass all six Task 09.2-D regression checks with 93 JVM tests, 48 offline API 35 tests, zero lint errors and 20 lint warnings. [Task 09.2-D QA](QA-VERIFICATION.md#task-092-d-final-regression-and-release-readiness)
+- [x] Fast-forward `develop` to approved commit `4cf1f4d` for development integration.
 - [x] Scan the debug, unsigned release and instrumentation APKs for private or sensitive files.
 - [x] Record cold and warm startup on the API 35 debug build while Gradle is idle.
 - [ ] Investigate variable debug startup and benchmark the optimized release on a representative device.
@@ -26,7 +27,10 @@ Phases 09 through 09.2 cover verification of the unsigned release candidate. Per
 - [x] Verify timetable import, group review, semester activation, manual fallback, timetable edits and history preservation on API 35. [Task 09.2-C QA](QA-VERIFICATION.md#task-092-c-timetable-and-compatibility-acceptance)
 - [ ] Exercise the full workflow on other supported Android versions and representative physical devices.
 - [ ] Verify biometric behavior, whole-device low storage and third-party document-provider grants on representative devices and Android versions.
-- [ ] Review remaining published advisories and lint findings before distribution.
+- [x] Review the 20 Task 09.2-D lint warnings. Six are repeated Lifecycle dependency update notices, 13 concern quantity wording and one concerns an API 26 icon qualifier at minimum API 26. None reports a signing vulnerability or a platform compatibility failure. [AndroidX Lifecycle release notes](https://developer.android.com/jetpack/androidx/releases/lifecycle)
+- [ ] Complete the remaining transitive dependency advisory review before distribution.
+- [x] Prepare credential-free release signing and a data-preserving upgrade test plan. [Signing runbook](RELEASE-SIGNING.md)
+- [ ] Confirm the existing signing identity with the owner or obtain separate approval for key creation. Verify the signed APK and same-signer upgrade on a disposable device.
 - [ ] Measure and verify the permanently signed artifact in Phase 10 against the 15,000,000-byte release target.
 
 Phase 08 and Phase 09 release acceptance remains open. The matrix includes results from Tasks 09.2-A through 09.2-D and tracks the outstanding device and workflow coverage.
