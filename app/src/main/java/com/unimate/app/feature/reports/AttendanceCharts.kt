@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.unimate.app.R
 import com.unimate.app.ui.components.Panel
@@ -33,27 +36,47 @@ enum class AttendanceChart { DONUT, BAR, LINE }
 
 @Composable
 fun ChartPanel(title: String, type: AttendanceChart, values: List<ChartValue>, emptyText: String? = null) {
-    Panel {
+    Panel(compact = true) {
         SectionHeader(title)
         if (values.isEmpty() || (type == AttendanceChart.DONUT && values.none { it.value > 0 })) {
             SupportingText(emptyText ?: stringResource(R.string.reports_empty))
         } else {
             val grid = MaterialTheme.colorScheme.outlineVariant
-            Canvas(Modifier.fillMaxWidth().height(160.dp)) {
-                when (type) {
-                    AttendanceChart.DONUT -> drawDonut(values)
-                    AttendanceChart.BAR -> drawSeries(values, grid, false)
-                    AttendanceChart.LINE -> drawSeries(values, grid, true)
+            ChartLayout(type == AttendanceChart.DONUT, chart = { modifier ->
+                Canvas(modifier.height(if (type == AttendanceChart.DONUT) 112.dp else 136.dp)) {
+                    when (type) {
+                        AttendanceChart.DONUT -> drawDonut(values)
+                        AttendanceChart.BAR -> drawSeries(values, grid, false)
+                        AttendanceChart.LINE -> drawSeries(values, grid, true)
+                    }
+                }
+            }) {
+                values.forEach { value ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).background(value.color, CircleShape))
+                        Text(
+                            stringResource(R.string.chart_value, value.label, value.displayValue),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
-            values.forEach { value ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).background(value.color, CircleShape))
-                    Text(
-                        stringResource(R.string.chart_value, value.label, value.displayValue),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+        }
+    }
+}
+
+@Composable
+internal fun ChartLayout(donut: Boolean, chart: @Composable (Modifier) -> Unit, labels: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (donut && maxWidth >= 300.dp && LocalDensity.current.fontScale <= 1.25f) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                chart(Modifier.weight(1f))
+                Column(Modifier.weight(1.65f), verticalArrangement = Arrangement.spacedBy(3.dp)) { labels() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                chart(Modifier.fillMaxWidth())
+                labels()
             }
         }
     }

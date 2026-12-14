@@ -118,6 +118,7 @@ fun UniMateNavHost(
     analytics: AnalyticsViewModel? = null,
     productivity: UniMateApplication? = null,
     onLockChanged: () -> Unit = {},
+    signatureRepository: com.unimate.app.data.repository.SignatureRepository? = productivity?.signatureRepository,
 ) {
     val start = rememberSaveable { if (preferences.onboarded) Destination.HOME else Destination.ONBOARDING }
     val resources by rememberUpdatedState(LocalContext.current.resources)
@@ -243,7 +244,7 @@ fun UniMateNavHost(
                             open(Destination.NOTIFICATION_CENTER)
                         }
                         HeaderAction(R.drawable.ic_settings, R.string.nav_settings) { open(Destination.SETTINGS) }
-                    } else if (destination == Destination.REPORTS) {
+                    } else if (destination == Destination.REPORTS && analytics == null) {
                         HeaderAction(R.drawable.ic_file, R.string.export_title) { open(Destination.EXPORT) }
                     } else if (destination == Destination.CALENDAR) {
                         HeaderAction(R.drawable.ic_search, R.string.cal_search) { calendarTab = CalendarTab.EVENTS }
@@ -426,9 +427,11 @@ fun UniMateNavHost(
                 }
             }
             screen(Destination.RECORDS) {
-                androidx.compose.runtime.key(recordLink) { RecordsScreen(openRecord, currentAttendance, currentClock, recordLink) }
+                androidx.compose.runtime.key(recordLink) {
+                    RecordsScreen(openRecord, currentAttendance, currentClock, recordLink, signatureRepository)
+                }
             }
-            screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen(attendance, recordId, productivity?.signatureRepository) }
+            screen(Destination.RECORD_DETAILS) { AttendanceRecordDetailsScreen(attendance, recordId, signatureRepository) }
             screen(Destination.REPORTS) {
                 if (analytics == null) ReportsScreen({ open(Destination.CALCULATOR) })
                 else androidx.compose.runtime.key(reportNonce) {
@@ -439,7 +442,7 @@ fun UniMateNavHost(
                         { monthly -> reportScope.launch {
                             try { analytics.preferences.edit { it.copy(preferMonthlyTrend=monthly) } }
                             catch (e: java.io.IOException) { android.util.Log.w("UniMateReports","Could not save trend preference",e) }
-                        } }, signatureModel = analytics)
+                        } }, signatureModel = analytics, onExport = { open(Destination.EXPORT) })
                 }
             }
             screen(Destination.CALCULATOR) {

@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,7 +66,6 @@ import java.io.InputStreamReader
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.FormatStyle
-import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -132,8 +130,8 @@ internal fun AdvancedCalendarScreen(
         LazyColumn(
             state = scroll,
             modifier = Modifier.widthIn(max = 680.dp).fillMaxSize().testTag("calendar:content"),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             item {
                 SelectionPills(CalendarTab.entries, tab, onTab) { stringResource(it.label) }
@@ -142,7 +140,7 @@ internal fun AdvancedCalendarScreen(
             when (tab) {
                 CalendarTab.CALENDAR -> {
                     item {
-                        Panel {
+                        Panel(compact = true) {
                             DateNavigator(
                                 monthLabel(month),
                                 { if (month.minusMonths(1).year in calendarYears) onSelectDay(selection.moveMonth(-1).day) },
@@ -150,7 +148,6 @@ internal fun AdvancedCalendarScreen(
                                 onLabelClick = { chooseMonth = true },
                             )
                             MonthGrid(selection.day, today, dateEvents, onSelectDay)
-                            MonthLegend(dateEvents)
                             TextButton({ onSelectDay(today) }, Modifier.align(Alignment.End)) {
                                 Text(stringResource(R.string.cal_today))
                             }
@@ -168,6 +165,7 @@ internal fun AdvancedCalendarScreen(
                     items(day, key = { "day:${it.event.id}:${it.date}" }) {
                         EventCard(it, { onOpen(it) }, showDate = it.date != it.endDate, attendance = attendance[it.event.id], rescheduled = it.event.id in rescheduled)
                     }
+                    if (dateEvents.isNotEmpty()) item { MonthLegend(dateEvents) }
                     item {
                         SectionHeader(stringResource(R.string.cal_upcoming))
                         SupportingText(stringResource(R.string.cal_upcoming_range))
@@ -255,24 +253,9 @@ internal fun AdvancedCalendarScreen(
 
 @Composable
 private fun SelectedDayHeader(day: LocalDate, count: Int) {
-    Panel {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(day.format(DateTimeFormatter.ofPattern("EEE")), style = MaterialTheme.typography.labelMedium)
-                    Text(day.format(DateTimeFormatter.ofPattern("d")), style = MaterialTheme.typography.titleLarge)
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                SectionHeader(stringResource(R.string.cal_selected_day))
-                SupportingText(friendlyDate(day))
-                SupportingText(pluralStringResource(R.plurals.cal_event_count, count, count))
-            }
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SectionHeader(friendlyDate(day))
+        SupportingText(pluralStringResource(R.plurals.cal_event_count, count, count))
     }
 }
 
@@ -289,7 +272,7 @@ private fun MonthLegend(events: List<EventOccurrence>) {
             entries.forEach { (label, color) ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(Modifier.size(8.dp).background(color.display(), CircleShape))
-                    SupportingText(stringResource(label))
+                    Text(stringResource(label), style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
@@ -319,7 +302,7 @@ private fun CalendarFilter(
     onCategory: (EventCategory?) -> Unit,
     options: List<EventCategory> = EventCategory.entries,
 ) {
-    Panel {
+    Panel(compact = true) {
         OutlinedTextField(
             query, onQuery, Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.cal_search)) }, singleLine = true,

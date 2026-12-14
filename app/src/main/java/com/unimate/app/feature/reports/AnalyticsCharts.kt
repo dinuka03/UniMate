@@ -37,40 +37,43 @@ fun CompositionChart(title: String, slices: List<ChartSlice>, onSlice: (Int) -> 
     val selectSlice by rememberUpdatedState(onSlice)
     val total = slices.sumOf { it.count }
     val arcs = slices.map { if (total == 0) 0f else 360f * it.count / total }
-    Panel {
+    Panel(compact = true) {
         SectionHeader(title)
         if (total == 0) SupportingText(stringResource(R.string.ui_no_sessions_in_this_selection))
-        else Canvas(Modifier.fillMaxWidth().height(148.dp)
-            .semantics { contentDescription = slices.joinToString { "${it.label} ${it.count}" } }
-            .pointerInput(arcs) {
-                detectTapGestures { at ->
-                    val x = at.x - size.width / 2f
-                    val y = at.y - size.height / 2f
-                    val radius = minOf(size.width, size.height) * .36f
-                    if (hypot(x,y) in radius * .78f..radius * 1.22f) {
-                        val angle = (Math.toDegrees(atan2(y,x).toDouble()) + 450) % 360
-                        var next = 0f
-                        val index = arcs.indexOfFirst { next += it; next > angle }
-                        if (index >= 0) selectSlice(index)
+        ChartLayout(donut = total > 0, chart = { modifier ->
+            if (total > 0) Canvas(modifier.height(112.dp)
+                .semantics { contentDescription = slices.joinToString { "${it.label} ${it.count}" } }
+                .pointerInput(arcs) {
+                    detectTapGestures { at ->
+                        val x = at.x - size.width / 2f
+                        val y = at.y - size.height / 2f
+                        val radius = minOf(size.width, size.height) * .36f
+                        if (hypot(x,y) in radius * .78f..radius * 1.22f) {
+                            val angle = (Math.toDegrees(atan2(y,x).toDouble()) + 450) % 360
+                            var next = 0f
+                            val index = arcs.indexOfFirst { next += it; next > angle }
+                            if (index >= 0) selectSlice(index)
+                        }
                     }
+                }) {
+                val diameter = size.minDimension * .72f
+                val corner = Offset(center.x - diameter/2, center.y - diameter/2)
+                var degrees = -90f
+                slices.forEachIndexed { index, slice ->
+                    val sweep = arcs[index]
+                    if (sweep > 0) drawArc(slice.color, degrees, sweep, false,
+                        topLeft = corner, size = Size(diameter, diameter), style = Stroke(diameter * .20f))
+                    degrees += sweep
                 }
-            }) {
-            val diameter = size.minDimension * .72f
-            val corner = Offset(center.x - diameter/2, center.y - diameter/2)
-            var degrees = -90f
-            slices.forEachIndexed { index, slice ->
-                val sweep = arcs[index]
-                if (sweep > 0) drawArc(slice.color, degrees, sweep, false,
-                    topLeft = corner, size = Size(diameter, diameter), style = Stroke(diameter * .20f))
-                degrees += sweep
             }
-        }
-        slices.forEachIndexed { index, slice ->
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = slice.count > 0) { onSlice(index) },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(10.dp).background(slice.color, CircleShape))
-                Text(slice.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Text(if (total == 0) "0" else "${slice.count} · ${percent(slice.count * 100.0 / total)}")
+        }) {
+            slices.forEachIndexed { index, slice ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = slice.count > 0) { onSlice(index) },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(10.dp).background(slice.color, CircleShape))
+                    Text(slice.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (total == 0) "0" else "${slice.count} · ${percent(slice.count * 100.0 / total)}")
+                }
             }
         }
     }

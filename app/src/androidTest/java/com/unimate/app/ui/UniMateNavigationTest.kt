@@ -26,6 +26,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -37,6 +40,16 @@ import com.unimate.app.data.local.UniMateDatabase
 import com.unimate.app.data.repository.AppPreferences
 import com.unimate.app.data.repository.CalendarRepository
 import com.unimate.app.data.repository.ScheduleRepository
+import com.unimate.app.data.repository.AnalyticsPreferences
+import com.unimate.app.data.repository.AttendanceRepository
+import com.unimate.app.data.repository.SignatureRepository
+import com.unimate.app.data.local.LectureResponse
+import com.unimate.app.data.local.SignatureStatus
+import com.unimate.app.domain.calendar.EventDetails
+import com.unimate.app.domain.calendar.EventCategory
+import com.unimate.app.domain.reminder.Answers
+import com.unimate.app.feature.attendance.AttendanceViewModel
+import com.unimate.app.feature.reports.AnalyticsViewModel
 import com.unimate.app.domain.timetable.ScheduleDraft
 import com.unimate.app.domain.timetable.SessionRule
 import com.unimate.app.domain.timetable.Delivery
@@ -179,6 +192,90 @@ class UniMateNavigationTest {
 
     @Test fun dashboardAndTimetableDark() = verifyRedesignedScreens(ThemeMode.DARK)
 
+    @Test fun calendarRecordsAndReportsLight() = verifyCalendarRecordsAndReports(ThemeMode.LIGHT)
+
+    @Test fun calendarRecordsAndReportsDark() = verifyCalendarRecordsAndReports(ThemeMode.DARK)
+
+    @Test fun compactSinhalaCalendarRecordsAndReportsAt130Percent() {
+        val sinhala = context.localized("si")
+        showApp(width = 320.dp, sinhala = true, showReports = true)
+        fun localized(id: Int) = compose.onNodeWithText(sinhala.getString(id))
+        compose.onNodeWithTag("primary:CALENDAR").performClick()
+        localized(R.string.cal_today).assertHasClickAction()
+        compose.onNodeWithTag("primary:RECORDS").performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText(sinhala.getString(R.string.qa_search_attendance)).fetchSemanticsNodes().isNotEmpty()
+        }
+        localized(R.string.records_filters).assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithTag("primary:REPORTS").performClick()
+        localized(R.string.signature_analytics_tab).performClick().assertIsSelected()
+        localized(R.string.export_title).assertHasClickAction()
+    }
+
+    private fun verifyCalendarRecordsAndReports(theme: ThemeMode) {
+        val today = LocalDate.now()
+        val previous = today.minusDays(1)
+        val calendar = CalendarRepository(database)
+        val schedule = ScheduleRepository(database, calendar)
+        val attendance = AttendanceRepository(database, schedule)
+        val signatures = SignatureRepository(database, schedule)
+        runBlocking {
+            val id = schedule.activate(ScheduleDraft(name = "Semester 2", start = previous.toString(),
+                end = today.plusDays(7).toString(), rules = listOf(
+                    SessionRule(code = "CS 204", title = "Data Structures", weekday = previous.dayOfWeek.value,
+                        start = "09:00", end = "10:00", kind = Kind.Lecture),
+                    SessionRule(code = "CS 215", title = "Networks", weekday = previous.dayOfWeek.value,
+                        start = "11:00", end = "12:00", kind = Kind.Lab),
+                    SessionRule(code = "MA 210", title = "Mathematics", weekday = today.dayOfWeek.value,
+                        start = "15:00", end = "16:00", kind = Kind.Tutorial),
+                )))
+            val past = attendance.records.first().filter { it.day == previous }
+            val now = System.currentTimeMillis()
+            past.forEach { record ->
+                val attended = record.slot.code == "CS 204"
+                database.reminderDao().saveResponse(LectureResponse(record.id, record.slot.timing,
+                    Answers(availability = "on", actual = if (attended) "yes" else "no"), now))
+                val signature = checkNotNull(signatures.record(id, record.id, now))
+                check(signatures.save(signature, if (attended) SignatureStatus.NOT_SIGNED else SignatureStatus.SIGNED, now))
+            }
+            attendance.reconcileLegacy()
+            calendar.save(EventDetails("Project meeting", today))
+            calendar.save(EventDetails("University holiday", today.plusDays(2), category = EventCategory.UNIVERSITY_HOLIDAY))
+        }
+        showApp(theme = theme, showReports = true)
+        compose.onNodeWithTag("primary:CALENDAR").performClick()
+        node(R.string.cal_today).performClick()
+        compose.onNodeWithTag("calendar:content").performScrollToNode(hasText("Project meeting"))
+        capture("calendar", theme)
+        compose.onNodeWithContentDescription(text(R.string.cal_search)).performClick()
+        node(R.string.cal_search).assertExists()
+
+        compose.onNodeWithTag("primary:RECORDS").performClick()
+        val signature = context.getString(R.string.record_signature_value, text(R.string.signature_not_signed))
+        val search = node(R.string.qa_search_attendance)
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(text(R.string.qa_search_attendance)).fetchSemanticsNodes().isNotEmpty() }
+        search.performTextReplacement("Data Structures")
+        val records = compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText(text(R.string.qa_search_attendance))))
+        compose.waitUntil(15_000) {
+            runCatching { records.performScrollToNode(hasText(signature)) }.isSuccess
+        }
+        node(R.string.stat_attended).assertExists()
+        capture("records", theme)
+        compose.onNode(hasText(signature) and androidx.compose.ui.test.hasClickAction()).performClick()
+        node(R.string.qa_response_and_correction_history).performScrollTo().assertExists()
+        back()
+
+        compose.onNodeWithTag("primary:REPORTS").performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("50%").fetchSemanticsNodes().isNotEmpty() }
+        node(R.string.export_title).assertExists()
+        capture("reports", theme)
+        node(R.string.signature_analytics_tab).performClick()
+        compose.waitUntil(15_000) {
+            compose.onAllNodesWithText(text(R.string.signature_confirmed_count)).fetchSemanticsNodes().isNotEmpty()
+        }
+        capture("signatures", theme)
+    }
+
     @Test fun compactSinhalaDashboardAndTimetableAt130Percent() {
         val sinhala = context.localized("si")
         showApp(width = 320.dp, showTools = true, sinhala = true)
@@ -258,9 +355,16 @@ class UniMateNavigationTest {
         theme: ThemeMode = ThemeMode.SYSTEM,
         showTools: Boolean = false,
         sinhala: Boolean = false,
+        showReports: Boolean = false,
     ) {
-        val model = CalendarViewModel(CalendarRepository(database)) { emptyList() }
-        val schedule = com.unimate.app.feature.timetable.ScheduleViewModel(com.unimate.app.data.repository.ScheduleRepository(database,CalendarRepository(database)))
+        val calendar = CalendarRepository(database)
+        val repository = ScheduleRepository(database, calendar)
+        val model = CalendarViewModel(calendar) { emptyList() }
+        val schedule = com.unimate.app.feature.timetable.ScheduleViewModel(repository)
+        val attendance = AttendanceRepository(database, repository)
+        val signatures = SignatureRepository(database, repository).takeIf { showReports }
+        val attendanceModel = if (showReports) AttendanceViewModel(attendance) else null
+        val analytics = if (showReports) AnalyticsViewModel(attendance, repository, calendar, AnalyticsPreferences(context), signatures) else null
         compose.setContent {
             var preferences by remember { mutableStateOf(AppPreferences(onboarded = onboarded, themeMode = theme)) }
             val localContext = if (sinhala) remember { context.localized("si") } else LocalContext.current
@@ -277,6 +381,9 @@ class UniMateNavigationTest {
                     preferences = preferences,
                     calendar = model,
                     schedule = schedule,
+                    attendance = attendanceModel,
+                    analytics = analytics,
+                    signatureRepository = signatures,
                     productivity = if (showTools) context.applicationContext as UniMateApplication else null,
                     saveFailed = false,
                     onThemeChange = { preferences = preferences.copy(themeMode = it) },

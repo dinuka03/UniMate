@@ -1,5 +1,6 @@
 package com.unimate.app.feature.attendance
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,16 +8,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.unimate.app.R
 import com.unimate.app.data.repository.AttendanceRecord
+import com.unimate.app.data.repository.SignatureRepository
+import com.unimate.app.data.local.SignatureStatus
 import com.unimate.app.domain.AttendanceStatus
 import com.unimate.app.domain.SessionMode
 import com.unimate.app.domain.attendance.*
@@ -40,6 +45,8 @@ import java.time.temporal.TemporalAdjusters
 import java.time.format.FormatStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.catch
 
 private enum class RecordView { Subject, Daily, Weekly, Monthly, Semester }
 private val actions = listOf(Correction.Attended, Correction.Absent, Correction.Cancel, Correction.Reopen, Correction.Intention, Correction.Notes)
@@ -62,7 +69,9 @@ private fun AttendanceRecord.lecture() = LectureDisplay(
 
 @Composable
 fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = AttendanceState.Ready(emptyList()),
-    now: Long = System.currentTimeMillis(), report: com.unimate.app.feature.reports.ReportLink? = null) {
+    now: Long = System.currentTimeMillis(), report: com.unimate.app.feature.reports.ReportLink? = null,
+    signatures: SignatureRepository? = null,
+) {
     var view by rememberSaveable { mutableStateOf(RecordView.Subject) }
     var filters by rememberSaveable { mutableStateOf(report != null) }
     var reasonEnabled by rememberSaveable { mutableStateOf(report?.reason != null) }
@@ -82,6 +91,18 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
         return
     }
     val records = state.records
+    val signatureRecords = signatures?.let { repository ->
+        remember(repository, now, semester) {
+            repository.reportChanges.map {
+                repository.records(now, semester).associateBy { it.occurrenceId }
+            }.catch {
+                if (it !is java.io.IOException && it !is android.database.SQLException) throw it
+                emit(emptyMap())
+            }
+        }.collectAsStateWithLifecycle(initialValue = emptyMap()).value
+    }.orEmpty()
+    fun signatureStatus(record: AttendanceRecord) =
+        signatureRecords[record.id]?.takeIf { it.timing == record.slot.timing }?.status
     val filter = AttendanceFilter(semester, module, start?.let(LocalDate::ofEpochDay), end?.let(LocalDate::ofEpochDay),
         status, kind, mode, search)
     val selected = remember(records, filter, now, reason) {
@@ -105,26 +126,18 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
             RecordView.Semester -> it.slot.semesterId
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(14.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         item {
-            StatisticsGrid(listOf(
-                Stat(R.drawable.ic_reports, stringResource(R.string.qa_confirmed_attendance), total.displayPercentage()),
-                Stat(R.drawable.ic_clock, stringResource(R.string.stat_pending), total.pending.toString(), AttendanceStatus.PENDING),
-            ))
-        }
-        item {
-            Panel {
-                DetailRow(stringResource(R.string.ui_attended_absent), "${total.attended} / ${total.absent}")
-                DetailRow(stringResource(R.string.ui_held_confirmed), total.held.toString())
+            Panel(compact = true) {
+                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.qa_search_attendance)) },
+                    singleLine = true, leadingIcon = { UniIcon(R.drawable.ic_search) })
+                SecondaryButton(stringResource(R.string.records_filters), { filters = !filters }, icon = R.drawable.ic_filter)
                 reason?.let {
                     SupportingText(stringResource(
                         if (it.cancellation) R.string.record_cancellation_reason else R.string.record_absence_reason,
                         stringResource(it.code?.labelRes ?: R.string.ui_unspecified),
                     ))
                 }
-                DetailRow(stringResource(R.string.ui_cancelled_or_closed), total.cancelled.toString())
-                OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.qa_search_attendance)) }, singleLine = true)
-                SecondaryButton(stringResource(R.string.records_filters), { filters = !filters }, icon = R.drawable.ic_filter)
                 if (filters) {
                     val terms = records.distinctBy { it.slot.semesterId }
                     val modules = records.filter { semester == null || it.slot.semesterId == semester }.distinctBy { it.slot.moduleId }
@@ -154,6 +167,16 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
             }
         }
         item {
+            MetricStrip(
+                stringResource(R.string.qa_confirmed_attendance) to total.displayPercentage(),
+                stringResource(R.string.attendance_confirmed_count) to (total.attended + total.absent).toString(),
+                stringResource(R.string.ui_held_confirmed) to total.held.toString(),
+                stringResource(R.string.stat_pending) to total.pending.toString(),
+                stringResource(R.string.ui_attended_absent) to "${total.attended} / ${total.absent}",
+                stringResource(R.string.ui_cancelled_or_closed) to total.cancelled.toString(),
+            )
+        }
+        item {
             SelectionPills(RecordView.entries, view, { view = it }) {
                 when (it) {
                     RecordView.Subject -> stringResource(R.string.records_by_subject)
@@ -165,14 +188,17 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
             }
         }
         if (history.isEmpty()) item {
-            EmptyState(stringResource(R.string.records_empty), stringResource(R.string.records_empty_body), R.drawable.ic_records)
+            Panel(compact = true) {
+                SectionHeader(stringResource(R.string.records_empty))
+                SupportingText(stringResource(R.string.records_empty_body))
+            }
         }
         groups.forEach { (group, entries) ->
             val first = entries.first()
             item {
-                Panel {
+                Panel(compact = true) {
                     val title = when (view) {
-                        RecordView.Subject -> "${first.subject} · ${first.term()}"
+                        RecordView.Subject -> if (semester == null) "${first.subject} · ${first.term()}" else first.subject
                         RecordView.Daily -> friendlyDate(first.day)
                         RecordView.Weekly -> stringResource(R.string.records_week_of, friendlyDate(group as LocalDate, FormatStyle.MEDIUM))
                         RecordView.Monthly -> group.toString()
@@ -181,30 +207,37 @@ fun RecordsScreen(onDetails: (String) -> Unit, state: AttendanceState = Attendan
                     SectionHeader(title)
                     if (view == RecordView.Subject) {
                         val counts = totals(entries.map { it.decision(now) })
-                        DetailRow(stringResource(R.string.qa_confirmed_attendance), counts.displayPercentage())
-                        DetailRow(stringResource(R.string.ui_held_confirmed), counts.held.toString())
-                        DetailRow(stringResource(R.string.ui_attended_absent), "${counts.attended} / ${counts.absent}")
-                        DetailRow(stringResource(R.string.ui_pending_cancelled_or_closed), "${counts.pending} / ${counts.cancelled}")
+                        MetricStrip(
+                            stringResource(R.string.qa_confirmed_attendance) to counts.displayPercentage(),
+                            stringResource(R.string.ui_held_confirmed) to counts.held.toString(),
+                            stringResource(R.string.ui_attended_absent) to "${counts.attended} / ${counts.absent}",
+                            stringResource(R.string.ui_pending_cancelled_or_closed) to "${counts.pending} / ${counts.cancelled}",
+                        )
                     }
                 }
             }
-            items(entries, key = { "history/${it.id}" }) { RecordRow(it, now) { onDetails(it.id) } }
+            items(entries, key = { "history/${it.id}" }) {
+                RecordRow(it, now, signatureStatus(it), showTerm = view != RecordView.Subject && view != RecordView.Semester) { onDetails(it.id) }
+            }
         }
         if (future.isNotEmpty()) item { SectionHeader(stringResource(R.string.qa_upcoming_scheduled_sessions)) }
-        items(future, key = { "upcoming/${it.id}" }) { RecordRow(it, now) { onDetails(it.id) } }
+        items(future, key = { "upcoming/${it.id}" }) { RecordRow(it, now, signatureStatus(it)) { onDetails(it.id) } }
     }
 }
 
 @Composable
-private fun RecordRow(record: AttendanceRecord, now: Long, open: () -> Unit) {
-    Panel {
-        SectionHeader(record.subject)
+private fun RecordRow(record: AttendanceRecord, now: Long, signature: SignatureStatus?, showTerm: Boolean = true, open: () -> Unit) {
+    val details = stringResource(R.string.records_detail)
+    Panel(Modifier.clickable(role = Role.Button, onClickLabel = details, onClick = open), compact = true) {
+        Text(record.subject, style = MaterialTheme.typography.titleSmall)
         SupportingText("${friendlyDate(record.day)} · ${record.slot.start}–${record.slot.end}")
         val kind = Kind.entries.firstOrNull { it.name == record.slot.kind } ?: Kind.Unknown
         val mode = Delivery.entries.firstOrNull { it.name == record.slot.mode } ?: Delivery.Unknown
-        SupportingText("${record.term()} · ${stringResource(kind.label)} · ${stringResource(mode.label)}")
+        SupportingText(listOfNotNull(record.term().takeIf { showTerm }, stringResource(kind.label), stringResource(mode.label)).joinToString(" · "))
         DecisionBadges(record, now)
-        SecondaryButton(stringResource(R.string.records_detail), open)
+        if (signature != null) {
+            SupportingText(stringResource(R.string.record_signature_value, stringResource(signature.label)))
+        }
     }
 }
 

@@ -53,6 +53,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 
 @Composable
 internal fun monthLabel(month: YearMonth): String =
@@ -86,7 +87,7 @@ internal fun MonthGrid(
         DayOfWeek.entries.forEach { weekday ->
             val full = weekday.getDisplayName(TextStyle.FULL, locale)
             Text(
-                weekday.getDisplayName(TextStyle.SHORT, locale),
+                weekday.getDisplayName(if (LocalDensity.current.fontScale >= 1.3f) TextStyle.NARROW else TextStyle.SHORT, locale),
                 modifier = Modifier.weight(1f).semantics { contentDescription = full },
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelMedium,
@@ -156,13 +157,14 @@ private fun MonthDay(
                 fontWeight = if (selected || today) FontWeight.Bold else FontWeight.Normal,
             )
         }
+        val indicators = events.map { it.color }.distinct()
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-            events.take(3).forEach { event ->
-                Box(Modifier.size(4.dp).background(event.color.display(), CircleShape))
+            indicators.take(3).forEach { color ->
+                Box(Modifier.size(4.dp).background(color.display(), CircleShape))
             }
-            if (events.size > 3) {
+            if (indicators.size > 3) {
                 Text(
-                    stringResource(R.string.cal_more_indicators, events.size - 3),
+                    stringResource(R.string.cal_more_indicators, indicators.size - 3),
                     style = MaterialTheme.typography.labelSmall, maxLines = 1,
                 )
             }

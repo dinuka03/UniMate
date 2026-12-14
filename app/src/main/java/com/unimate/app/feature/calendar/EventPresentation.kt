@@ -62,15 +62,15 @@ internal enum class CategoryStyle(val label: Int, val icon: Int, val color: Even
     SPECIAL_DAY(R.string.cal_special_day, R.drawable.ic_star, EventColor.AMBER),
     LECTURE(R.string.cal_lecture, R.drawable.ic_lecture, EventColor.GREEN),
     ONLINE_LECTURE(R.string.cal_online_lecture, R.drawable.ic_online, EventColor.GREEN),
-    LAB(R.string.cal_lab, R.drawable.ic_lab, EventColor.GREEN),
-    TUTORIAL(R.string.cal_tutorial, R.drawable.ic_tutorial, EventColor.GREEN),
+    LAB(R.string.cal_lab, R.drawable.ic_lab, EventColor.BLUE),
+    TUTORIAL(R.string.cal_tutorial, R.drawable.ic_tutorial, EventColor.PURPLE),
     EXAMINATION(R.string.cal_examination, R.drawable.ic_exam, EventColor.PURPLE),
     QUIZ(R.string.cal_quiz, R.drawable.ic_quiz, EventColor.PURPLE),
     ASSIGNMENT(R.string.cal_assignment, R.drawable.ic_assignment, EventColor.BLUE),
     PROJECT_DEADLINE(R.string.cal_project_deadline, R.drawable.ic_deadline, EventColor.BLUE),
     SEMESTER_START(R.string.cal_semester_start, R.drawable.ic_flag, EventColor.GREEN),
     SEMESTER_END(R.string.cal_semester_end, R.drawable.ic_finish, EventColor.GREEN),
-    PERSONAL_EVENT(R.string.cal_personal, R.drawable.ic_personal, EventColor.TEAL),
+    PERSONAL_EVENT(R.string.cal_personal, R.drawable.ic_personal, EventColor.AMBER),
     PRACTICAL_SUBMISSION(R.string.task_practical, R.drawable.ic_practical_submission, EventColor.BLUE),
     PRESENTATION(R.string.task_presentation, R.drawable.ic_presentation, EventColor.PURPLE),
     OTHER(R.string.cal_other, R.drawable.ic_dots, EventColor.GRAY),
@@ -132,18 +132,18 @@ internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate
     rescheduled: Boolean = false,
 ) {
     val item = occurrence.event.details
-    val color = attendance?.let { com.unimate.app.ui.components.attendanceColor(it) } ?: occurrence.color.display()
-    Panel(Modifier.clickable(role = Role.Button, onClick = onOpen)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+    val color = occurrence.color.display()
+    Panel(Modifier.clickable(role = Role.Button, onClick = onOpen), compact = true) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
             Box(
-                Modifier.size(38.dp).background(color.copy(alpha = .14f), RoundedCornerShape(10.dp)),
+                Modifier.size(32.dp).background(color.copy(alpha = .14f), RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.material3.Icon(
                     androidx.compose.ui.res.painterResource(item.category.style.icon),
                     contentDescription = null,
                     tint = color,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(18.dp),
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -157,16 +157,19 @@ internal fun EventCard(occurrence: EventOccurrence, onOpen: () -> Unit, showDate
                 if (rescheduled && attendance != com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
                     com.unimate.app.ui.components.AttendanceBadge(com.unimate.app.domain.AttendanceStatus.RESCHEDULED)
                 if (attendance != null) com.unimate.app.ui.components.AttendanceBadge(attendance)
-                else Surface(
+                Surface(
                     shape = MaterialTheme.shapes.small,
                     color = color.copy(alpha = .14f),
                     contentColor = color,
                 ) {
                     Text(
-                        stringResource(if (item.status == EventStatus.CANCELLED) item.status.label else item.category.style.label),
+                        stringResource(item.category.style.label),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelMedium,
                     )
+                }
+                if (item.status == EventStatus.CANCELLED && attendance != com.unimate.app.domain.AttendanceStatus.CANCELLED) {
+                    com.unimate.app.ui.components.AttendanceBadge(com.unimate.app.domain.AttendanceStatus.CANCELLED)
                 }
             }
             UniIcon(R.drawable.ic_chevron, Modifier.size(18.dp))

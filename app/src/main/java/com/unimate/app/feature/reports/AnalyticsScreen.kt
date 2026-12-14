@@ -4,10 +4,13 @@ import com.unimate.app.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -25,6 +28,7 @@ import com.unimate.app.feature.reminder.labelRes
 import com.unimate.app.feature.timetable.label
 import com.unimate.app.ui.components.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -72,11 +76,13 @@ private enum class Sorting(val label: Int) {
 private data class ReportData(val summary: ReportSummary, val subjects: List<SubjectReport>, val points: List<TrendPoint>,
     val riskSubjects: List<SubjectReport>, val attendanceImproved: Boolean, val unassigned: Int)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (ReportLink) -> Unit,
     onCalculator: (Long?, SubjectKey?) -> Unit, onTargets: (Long?, SubjectKey?) -> Unit,
     setMonthly: (Boolean) -> Unit,
     signatureModel: AnalyticsViewModel? = null,
+    onExport: (() -> Unit)? = null,
 ) {
     var semesterPick by rememberSaveable(request?.semester) { mutableStateOf(request?.semester) }
     var allTerms by rememberSaveable(request?.semester) { mutableStateOf(false) }
@@ -116,12 +122,15 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
     LaunchedEffect(state, filter, showSignatures) {
         if (!showSignatures) output = withContext(Dispatchers.Default) { calculateReport(state, filter) }
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("reports:content"), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(16.dp)) {
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    LazyColumn(Modifier.fillMaxSize().testTag("reports:content"), state = list,
+        verticalArrangement = Arrangement.spacedBy(7.dp), contentPadding = PaddingValues(14.dp, 8.dp)) {
         item {
             SelectionPills(ReportTab.entries.filter { signatureModel != null || it != ReportTab.Signatures }, tab, {tab=it}) {
                 stringResource(it.label)
             }
-            Panel {
+            Panel(compact = true) {
                 val allSemesters = stringResource(R.string.signature_all_semesters)
                 val archived = stringResource(R.string.signature_archived)
                 val periodName = if (period == Period.Semester && !showSignatures) stringResource(R.string.release_ui_semester)
@@ -138,7 +147,16 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                     .plus(filtersSummary).joinToString(" · "))
                 val filterLabel = if (showSignatures) stringResource(if (controls) R.string.signature_hide_filters else R.string.signature_filters)
                     else if (controls) stringResource(R.string.ui_hide_report_filters) else stringResource(R.string.ui_report_filters)
-                SecondaryButton(filterLabel, {controls=!controls})
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SecondaryButton(filterLabel, { controls = !controls }, icon = R.drawable.ic_filter)
+                    onExport?.let { SecondaryButton(stringResource(R.string.export_title), it, icon = R.drawable.ic_file) }
+                    if (showSignatures && signatureState?.loading == false && !signatureState.failed && filter.valid) {
+                        SecondaryButton(stringResource(R.string.signature_calculator), {
+                            val last = list.layoutInfo.totalItemsCount - 1
+                            if (last > 0) scope.launch { list.scrollToItem(last) }
+                        })
+                    }
+                }
                 if (controls) {
                     CalendarChoice(if (showSignatures) stringResource(R.string.semester_name) else stringResource(R.string.release_ui_semester), listOf(null, 0L) + state.semesters.map { it.id },
                         if (allTerms) 0L else semesterPick, { allTerms=it==0L; semesterPick=it?.takeUnless { id -> id == 0L }; modulePick=null }) { id ->
@@ -178,9 +196,11 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                 if (!filter.valid) ErrorState(if (showSignatures) stringResource(R.string.release_ui_enter_a_valid_date_range)
                     else stringResource(R.string.ui_choose_an_end_date_on_or_after_the_start_date))
                 if (!showSignatures) {
-                    SecondaryButton(stringResource(R.string.qa_open_matching_records), {onRecords(ReportLink(filter))}, enabled=filter.valid)
-                    SecondaryButton(stringResource(R.string.qa_smart_attendance_calculator), {onCalculator(term,subject)})
-                    SecondaryButton(stringResource(R.string.qa_attendance_targets_and_warnings), {onTargets(term,subject)})
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SecondaryButton(stringResource(R.string.report_calculator_action), {onCalculator(term,subject)})
+                        SecondaryButton(stringResource(R.string.report_targets_action), {onTargets(term,subject)})
+                        SecondaryButton(stringResource(R.string.qa_open_matching_records), {onRecords(ReportLink(filter))}, enabled=filter.valid)
+                    }
                 }
             }
         }
@@ -194,16 +214,21 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
         else if (filter.valid) when (tab) {
             ReportTab.Overview -> {
                 item {
-                    Panel {
+                    Panel(compact = true) {
                         SectionHeader(stringResource(R.string.qa_confirmed_attendance))
-                        DetailRow(stringResource(R.string.lecture_attendance), percent(data.summary.counts.percentage))
-                        DetailRow(stringResource(R.string.ui_selected_target), targetLabel(state.settings.target(term,subject)))
-                        DetailRow(stringResource(R.string.ui_attended_absent), "${data.summary.counts.attended} / ${data.summary.counts.absent}")
-                        DetailRow(stringResource(R.string.ui_pending_confirmations), data.summary.counts.pending.toString())
-                        DetailRow(stringResource(R.string.ui_cancelled_lectures), data.summary.cancelled.toString())
-                        DetailRow(stringResource(R.string.ui_closed_lectures_no_lecture_days), "${data.summary.closed} / ${data.summary.closureDays}")
-                        DetailRow(stringResource(R.string.ui_rescheduled_sessions),data.summary.rescheduled.toString())
-                        DetailRow(stringResource(R.string.ui_remaining_scheduled_sessions),data.summary.remaining.toString())
+                        val counts = data.summary.counts
+                        MetricStrip(
+                            stringResource(R.string.lecture_attendance) to percent(counts.percentage),
+                            stringResource(R.string.attendance_confirmed_count) to (counts.attended + counts.absent).toString(),
+                            stringResource(R.string.ui_held_confirmed) to counts.held.toString(),
+                            stringResource(R.string.ui_selected_target) to targetLabel(state.settings.target(term,subject)),
+                            stringResource(R.string.ui_attended_absent) to "${counts.attended} / ${counts.absent}",
+                            stringResource(R.string.ui_pending_confirmations) to counts.pending.toString(),
+                            stringResource(R.string.ui_cancelled_lectures) to data.summary.cancelled.toString(),
+                            stringResource(R.string.ui_closed_lectures_no_lecture_days) to "${data.summary.closed} / ${data.summary.closureDays}",
+                            stringResource(R.string.ui_rescheduled_sessions) to data.summary.rescheduled.toString(),
+                            stringResource(R.string.ui_remaining_scheduled_sessions) to data.summary.remaining.toString(),
+                        )
                         if (data.unassigned > 0) DetailRow(stringResource(R.string.ui_records_with_unavailable_module_details),data.unassigned.toString())
                         val pending = data.summary.counts.pending
                         if (pending > 0) SupportingText(stringResource(R.string.report_pending_past, pending))
@@ -224,7 +249,7 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                     }) { onRecords(ReportLink(filter.copy(status=pairs[it].first))) }
                 }
                 item {
-                    Panel {
+                    Panel(compact = true) {
                         SectionHeader(stringResource(R.string.qa_upcoming_attendance_risk))
                         SupportingText(stringResource(R.string.report_forecast_scope))
                         if (data.riskSubjects.none { it.risk == Risk.BelowTarget || it.risk == Risk.Unreachable || it.risk == Risk.NearTarget })
@@ -248,18 +273,23 @@ fun AnalyticsScreen(state: AnalyticsState, request: SubjectKey?, onRecords: (Rep
                 }
                 if (sorted.isEmpty()) item { SupportingText(stringResource(R.string.ui_no_module_level_records_match_these_filters)) }
                 items(sorted, key={ it.key.preferenceKey }) { item ->
-                    Panel {
+                    Panel(compact = true) {
                         SectionHeader(item.label)
-                        SupportingText(state.semesters.find { it.id == item.key.semester }?.name ?: stringResource(R.string.ui_semester_unavailable))
+                        if (term == null) SupportingText(state.semesters.find { it.id == item.key.semester }?.name
+                            ?: stringResource(R.string.ui_semester_unavailable))
                         val rate = item.summary.counts.percentage
                         val meets = (rate ?: 0.0) >= item.target / 100.0
                         ComparisonBar(rate,item.target,attendanceColor(if(meets) AttendanceStatus.ATTENDED else AttendanceStatus.ABSENT))
-                        DetailRow(stringResource(R.string.ui_confirmed_target), "${percent(rate)} / ${targetLabel(item.target)}")
-                        DetailRow(stringResource(R.string.ui_attended_absent), "${item.summary.counts.attended} / ${item.summary.counts.absent}")
-                        DetailRow(stringResource(R.string.ui_pending_cancelled_or_closed), "${item.summary.counts.pending} / ${item.summary.counts.cancelled}")
-                        DetailRow(stringResource(R.string.ui_remaining_in_this_selection),item.summary.remaining.toString())
-                        if (subject != item.key) SecondaryButton(stringResource(R.string.qa_view_subject_report), { modulePick=item.key.module; semesterPick=item.key.semester; allTerms=false })
-                        SecondaryButton(stringResource(R.string.qa_subject_records), {onRecords(ReportLink(filter.copy(semester=item.key.semester, subject=item.key)))})
+                        MetricStrip(
+                            stringResource(R.string.ui_confirmed_target) to "${percent(rate)} / ${targetLabel(item.target)}",
+                            stringResource(R.string.ui_attended_absent) to "${item.summary.counts.attended} / ${item.summary.counts.absent}",
+                            stringResource(R.string.ui_pending_cancelled_or_closed) to "${item.summary.counts.pending} / ${item.summary.counts.cancelled}",
+                            stringResource(R.string.ui_remaining_in_this_selection) to item.summary.remaining.toString(),
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (subject != item.key) SecondaryButton(stringResource(R.string.qa_view_subject_report), { modulePick=item.key.module; semesterPick=item.key.semester; allTerms=false })
+                            SecondaryButton(stringResource(R.string.qa_subject_records), {onRecords(ReportLink(filter.copy(semester=item.key.semester, subject=item.key)))})
+                        }
                     }
                 }
             }

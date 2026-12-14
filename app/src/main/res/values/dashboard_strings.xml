@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_attendance_today">Today’s attendance</string>
+    <string name="record_signature_value">Signature · %1$s</string>
+    <string name="signature_confirmed_count">Confirmed signatures</string>
+    <string name="attendance_confirmed_count">Confirmed outcomes</string>
+    <string name="report_calculator_action">Calculator</string>
+    <string name="report_targets_action">Targets and alerts</string>
 </resources>

@@ -89,7 +89,7 @@ internal fun SignatureChoices(enabled: Boolean, current: SignatureStatus? = null
     }
 }
 
-private val SignatureStatus.label: Int get() = when (this) {
+internal val SignatureStatus.label: Int get() = when (this) {
     SignatureStatus.SIGNED -> R.string.signature_signed
     SignatureStatus.NOT_SIGNED -> R.string.signature_not_signed
     SignatureStatus.PENDING -> R.string.signature_pending

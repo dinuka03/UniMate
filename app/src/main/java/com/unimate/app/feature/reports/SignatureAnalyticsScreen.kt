@@ -31,8 +31,7 @@ internal fun LazyListScope.signatureAnalyticsItems(
     val summary = summarizeSignatures(rows)
     val modules = rows.groupBy { it.subject }.entries.sortedBy { it.value.first().label }
     item("signature-summary") {
-        Panel {
-            SectionHeader(stringResource(R.string.signature_rate))
+        Panel(compact = true) {
             SupportingText(stringResource(R.string.signature_personal_records))
             SignatureCounts(summary)
         }
@@ -50,12 +49,11 @@ internal fun LazyListScope.signatureAnalyticsItems(
     items(modules, key = { "signature-module/${it.key.preferenceKey}" }) { (module, moduleRows) ->
         val totals = summarizeSignatures(moduleRows)
         val target = state.targets.target(module.semester, module)
-        Panel {
+        Panel(compact = true) {
             SectionHeader(moduleRows.first().label)
             SignatureCounts(totals)
             val goal = signaturePercent(target / 100.0)
-            DetailRow(stringResource(R.string.signature_personal_target), goal)
-            if (totals.rate != null) ComparisonBar(totals.rate, target, MaterialTheme.colorScheme.primary,
+            ComparisonBar(totals.rate, target, MaterialTheme.colorScheme.primary,
                 stringResource(R.string.signature_chart_target, signaturePercent(totals.rate), goal))
         }
     }
@@ -66,11 +64,14 @@ internal fun LazyListScope.signatureAnalyticsItems(
 
 @Composable
 private fun SignatureCounts(summary: SignatureSummary) {
-    DetailRow(stringResource(R.string.signature_rate), signaturePercent(summary.rate))
-    DetailRow(stringResource(R.string.signature_signed), summary.signed.toString())
-    DetailRow(stringResource(R.string.signature_not_signed), summary.notSigned.toString())
-    DetailRow(stringResource(R.string.signature_pending), summary.pending.toString())
-    DetailRow(stringResource(R.string.signature_not_applicable), summary.notApplicable.toString())
+    MetricStrip(
+        stringResource(R.string.signature_rate) to signaturePercent(summary.rate),
+        stringResource(R.string.signature_confirmed_count) to (summary.signed + summary.notSigned).toString(),
+        stringResource(R.string.signature_signed) to summary.signed.toString(),
+        stringResource(R.string.signature_not_signed) to summary.notSigned.toString(),
+        stringResource(R.string.signature_pending) to summary.pending.toString(),
+        stringResource(R.string.signature_not_applicable) to summary.notApplicable.toString(),
+    )
 }
 
 @Composable
@@ -99,7 +100,7 @@ internal fun SignatureCalculator(
             } finally { busy = false }
         }
     }
-    Panel {
+    Panel(compact = true) {
         SectionHeader(stringResource(R.string.signature_calculator))
         DetailRow(stringResource(R.string.signature_personal_target), signaturePercent(saved / 100.0))
         SupportingText(stringResource(when {
