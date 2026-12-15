@@ -8,7 +8,7 @@ Version 1.0.0 uses version code 11, package `com.unimate.app` and Room schema 7.
 - [x] Verify the optimized unsigned APK at 2,674,884 bytes against the 15,000,000-byte limit. Alignment, version metadata, offline permissions and the private-file scan passed. The signed v0.9.0 APK retained its verified checksum.
 - [x] Verify the replacement-signed `release/1.0.0/UniMate.apk` at 2,697,059 bytes and smoke-test it offline on the designated API 35 emulator. [Signed APK QA](QA-VERIFICATION.md#phase-11-d2-signed-apk-and-phone-backup-acceptance)
 - [x] Restore the plain phone backup independently on a clean signed install and compare an app re-export against the source.
-- [ ] Authenticate the encrypted backup locally and verify an independent restore.
+- [ ] Resolve the encrypted backup validation failure and verify an independent restore. The copy matches the original checksum. The plain backup is the verified recovery route. Keep the phone migration on hold while encrypted acceptance is required.
 - [ ] Authorize and complete the physical-phone clean installation and restore separately. The signing certificate differs from v0.9.0 and Android will reject an in-place update. [Signing runbook](RELEASE-SIGNING.md)
 - [ ] Complete representative-device acceptance, including supported Android versions, TalkBack speech and contrast, alarm timing, launchers and widgets, biometric hardware, low storage, and third-party storage providers.
 - [ ] Verify historical GitHub PDF exposure remediation and the independent physical-media key recovery copy.

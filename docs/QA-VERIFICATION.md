@@ -8,6 +8,8 @@ The exact signed APK installed on the disposable API 35 AVD `UniMatePhase11Api35
 
 Both phone backup copies matched their source checksums. The plain backup passed Validate backup and Replace current data on the clean install. A fresh app export matched the source semester, timetable, attendance, signature, Calendar and Planner data and supported preferences. The test app was cleared before opening the encrypted backup. Acceptance evidence records only aggregate results.
 
+The encrypted copy still matched its source SHA-256. On the clean API 35 test app, owner-local password entry reached a generic validation failure on retry. The UI gave no specific cause. Encrypted authentication, restore and record preservation remain unverified. Temporary backup copies were removed, and the disposable app storage was cleared while retaining the signed installation.
+
 ## Phase 11-D.1 final regression and v1.0.0 update
 
 The candidate continues from `30af961` and uses version `1.0.0` with version code 11, package `com.unimate.app`, and Room schema 7. The connected run targets the disposable Phase 11 API 35 emulator with airplane mode on, Wi-Fi disabled, and no default network.
