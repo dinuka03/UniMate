@@ -14,10 +14,12 @@ The independent physical-media backup remains pending. Copy the keystore to sepa
 
 ## Sign and verify after approval
 
-Use the installed SDK Build Tools 35.0.0 to sign the verified candidate outside Gradle. Run from the repository root in a local interactive console and enter the password only at the prompt. The versioned output path preserves the signed v0.9.0 at `release/UniMate.apk`. [Android command-line signing](https://developer.android.com/build/building-cmdline#sign_cmdline)
+The owner successfully signed with SDK Build Tools 35.0.0 and JDK 21 using the workflow below. Run it from the repository root in a local interactive PowerShell session with transcription and session recording disabled. The password is briefly plaintext in the current process environment, inherited by the two tools, and is removed before APK verification. Close the session after signing. The output guard preserves both signed APKs. [Android command-line signing](https://developer.android.com/build/building-cmdline#sign_cmdline)
 
 ```powershell
 $buildTools = 'C:\Users\prasad\tools\android-sdk\build-tools\35.0.0'
+$jdkBin = 'C:\Users\prasad\tools\jdk-21.0.13.1+2\bin'
+$signerJar = Join-Path $buildTools 'lib\apksigner.jar'
 $keystore = 'D:\UniMate-Private-Backup\Signing\unimate-release-v2.p12'
 $unsigned = (Resolve-Path 'app/build/outputs/apk/release/app-release-unsigned.apk').Path
 $expectedSha256 = 'E9920E85E7B904CD9EF21C9FB716B204CE0BDD7DF4EC574ACE9B3C3B7E45E40F'
@@ -30,9 +32,26 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $unsigned).Hash -ne $expectedSh
 if (Test-Path -LiteralPath $signed) { throw 'Choose a new signed APK output path.' }
 & "$buildTools\zipalign.exe" -c -P 16 4 $unsigned
 if ($LASTEXITCODE -ne 0) { throw 'Unsigned APK alignment check failed.' }
-& "$buildTools\apksigner.bat" sign --ks $keystore --ks-key-alias $alias --v4-signing-enabled false --in $unsigned --out $signed
-if ($LASTEXITCODE -ne 0) { throw 'APK signing failed.' }
-& "$buildTools\apksigner.bat" verify --verbose --print-certs -Werr $signed
+if (Test-Path Env:UNIMATE_SIGNING_PASS) { throw 'Use a fresh PowerShell session.' }
+$secret = $null
+$buffer = [IntPtr]::Zero
+try {
+    $secret = Read-Host 'Replacement keystore password' -AsSecureString
+    if ($secret.Length -eq 0) { throw 'Keystore password is required.' }
+    $buffer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
+    $env:UNIMATE_SIGNING_PASS = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($buffer)
+    & "$jdkBin\keytool.exe" -list -storetype PKCS12 -keystore $keystore -alias $alias -storepass:env UNIMATE_SIGNING_PASS
+    if ($LASTEXITCODE -ne 0) { throw 'Keystore verification failed.' }
+    & "$jdkBin\java.exe" -jar $signerJar sign --ks $keystore --ks-type PKCS12 --ks-key-alias $alias --ks-pass env:UNIMATE_SIGNING_PASS --v4-signing-enabled false --in $unsigned --out $signed
+    if ($LASTEXITCODE -ne 0) { throw 'APK signing failed.' }
+} finally {
+    Remove-Item Env:UNIMATE_SIGNING_PASS -ErrorAction SilentlyContinue
+    if ($buffer -ne [IntPtr]::Zero) {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($buffer)
+    }
+    if ($null -ne $secret) { $secret.Dispose() }
+}
+& "$jdkBin\java.exe" -jar $signerJar verify --verbose --print-certs -Werr $signed
 if ($LASTEXITCODE -ne 0) { throw 'APK signature verification failed.' }
 & "$buildTools\zipalign.exe" -c -P 16 4 $signed
 if ($LASTEXITCODE -ne 0) { throw 'Signed APK alignment check failed.' }
